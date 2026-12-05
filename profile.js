@@ -193,7 +193,8 @@
       </div>
       <div class="pf-card">
         <button class="pf-row" id="pf-bal"><span>${coinImg}</span><span class="l">City Coins balance</span><span class="v">${coins}</span><span class="ch">›</span></button>
-        <button class="pf-row" id="pf-copy"><span>🆔</span><span class="l">Telegram ID<small>Tap to copy</small></span><span class="v">${esc(me.id || "-")}</span></button>
+        <button class="pf-row" id="pf-copy"><span>🆔</span><span class="l">Player ID<small>Tap to copy</small></span><span class="v">${esc(me.id || "-")}</span></button>
+        <button class="pf-row" id="pf-logout"><span>🚪</span><span class="l">Log out</span><span class="v"></span></button>
       </div>
       <div class="pf-card">
         <button class="pf-row" id="pf-set2"><span>🎨</span><span class="l">Themes, font & text size</span><span class="ch">›</span></button>
@@ -202,6 +203,7 @@
     $("pf-wallet").onclick = $("pf-bal").onclick = () => window.CityCoins?.open();
     $("pf-mis").onclick = () => window.CityCoins?.missions();
     $("pf-set").onclick = $("pf-set2").onclick = () => show("settings");
+    $("pf-logout").onclick = () => { if (confirm("Log out?")) window.CityAuth?.logout(); };
     $("pf-copy").onclick = () => { try { navigator.clipboard.writeText(String(me.id)); } catch {} tg?.HapticFeedback?.notificationOccurred("success"); };
   }
   function renderSettings() {

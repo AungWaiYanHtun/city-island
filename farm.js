@@ -339,7 +339,7 @@
       <div class="if-row"><div class="ic"><img src="${A}soil.webp${V}" alt=""></div><div class="t"><b>Farm land</b><small>${po}/${S.plots.length} plots${r.nextPlotPrice ? " · place it where you like" : " · all yours"}</small></div>
         ${r.nextPlotPrice ? `<button class="if-btn g" data-buy="plot">${COIN}${r.nextPlotPrice}</button>` : ""}</div>
       <div class="if-row" style="flex-wrap:wrap"><div class="ic">🤝</div><div class="t"><b>Trade</b><small>Send corn to a friend</small></div>
-        <input class="if-in" id="if-to" placeholder="@username or Telegram ID" autocomplete="off">
+        <input class="if-in" id="if-to" placeholder="@username or Player ID" autocomplete="off">
         <input class="if-in" id="if-am" type="number" min="1" placeholder="Corn amount" style="width:60%;margin:0">
         <button class="if-btn b" data-send="1" style="margin-left:auto">Send 🌽</button></div>`);
   }
@@ -460,7 +460,7 @@
     const pics = imgs.map((n) => new Promise((ok) => { const i = new Image(); i.onload = i.onerror = () => { step(); ok(); }; i.src = A + n + ".webp" + V; }));
     let err = "";
     const data = (async () => {
-      if (!(API && tg?.initData)) { err = "Open in Telegram to play 🏝️"; step(); return; }
+      if (!(API && tg?.initData)) { err = "Please log in to play 🏝️"; step(); return; }
       try { setState(await call("/api/farm")); } catch (e) { err = e.message === "Not found" ? "Server not updated yet. Deploy the Worker." : e.message; }
       step();
     })();

@@ -116,7 +116,7 @@
   const newKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   function openSend(pre) {
     const b = sheet(`<div class="cc-head"><button class="cc-bk">‹</button><h3>Send City Coins</h3><button class="cc-x">✕</button></div>
-      <small>To: Telegram ID or @username</small><input class="cc-in" id="cs-to" placeholder="123456789 or @username" value="${esc(pre || "")}">
+      <small>To: Player ID or @username</small><input class="cc-in" id="cs-to" placeholder="123456789 or @username" value="${esc(pre || "")}">
       <small>Amount (balance: ${W.coins} ${C})</small><input class="cc-in" id="cs-am" type="number" inputmode="numeric" min="1" placeholder="0">
       <div class="cc-err" id="cs-err"></div><button class="cc-go" id="cs-go">Send</button>
       <p class="cc-note">They need to open CityStoryLove once to receive.</p>`);
