@@ -14,15 +14,15 @@
   const HOUSE = { x: 30, base: 50, w: (lv) => 10 + lv * 1.4 };        // centre x, bottom y, width by level
   /* The four stalls already drawn on the market plaza: two open, two kept for future features. */
   const SHOPS = [
-    { id: "crops", name: "Crops shop", x: 68.5, y: 45.9 },
-    { id: "meat", name: "Chicken & Pork shop", x: 81.8, y: 45.8 },
-    { id: "s3", name: "Shop", x: 61.6, y: 48.3, locked: true },
-    { id: "s4", name: "Shop", x: 88.3, y: 47.6, locked: true },
+    { id: "crops", name: "Crops shop", x: 72.0, y: 41.0 },
+    { id: "meat", name: "Chicken & Pork shop", x: 84.6, y: 41.0 },
+    { id: "s3", name: "Shop", x: 65.2, y: 43.4, locked: true },
+    { id: "s4", name: "Shop", x: 91.0, y: 43.2, locked: true },
   ];
   /* Plots: players place them anywhere on the farm island grass (build mode). */
   const PW = 11.5, PH = 4.53;                                             // plot size, % of map width / height
   const AREA = { x0: 20, x1: 90, y0: 60.5, y1: 76 };                   // same bounds the server checks
-  const MASK = { x0: 150, y0: 800, cell: 4, nx: 150, ny: 70, bits: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P8fAAAAAAAAAAAAAAAAAAAAwP//BwAAAAAAAAAAAAAAAAAAAP7//QEAIAAAAAAAAAAAAAAAAMD//uMHAP4AAAAAAAAAAAAAAADw////DwB/AAAAAAAAAAAAAADg/P///w/MBwAAAAAAAAAAAAAA+P/////D/wAAAAAAAAAAAAAAQPz/////+z8AEAAAAAAAAAAAABz///////8fAB4AAAAAAAAAAICP////////HwAeAAAAAAAAAADwg/////////+DDwAAAAAAAAAA/oD/////////+w8AAAAAAAAAgCH+//////////8HAAAAAAAAADDw////////////BwAAAAAAAAAe/////////////wMAAAAAAACA//////////////8DAAAAAAAA8P//////////////BwAAAAAAAP7//////////////z8AAAAAAID3////////////////AwAAAABw8v//////////////xwEAAAAA/v////////////////AHAAAAgP///////////////3/wAQAAAPD///////////////8PPgYAAAD8////////////////34cHAACA///////////////////wAQAAoP////////////////8H/AAAAIj/////////////////Dz4AAADw/////////////////38eAAAA8P////////////////8DBwAAAPj///////////////9/4AEAAAD+////////////////PzgAAGDg/////////////////x8PAAD8////////////////////AwAAP///////////////////fwAAYD/+/////////////////x8AAGiO//////////////////8DAACA/////////////////+B/AAAA+P///////////////x/4HwAAAPD////////////////H/wMAAMD78////////////////38AAIDhf/j///////////////sPAABg5B/4////////////////AQAALucf/v//////////////fwAAgI//Af/////////////v/w8AAODj//H///////////////8BAAD48f///////////////4E/AAAAfvj//////////////3z4BwAAAD/c+////////////x8P8AAAAMAP8Pn///////////8DAAwAAADg4QT8/////////v/PANABAAAA8B8Av/7/////T///MQA/AAAAAPwPwOf////////////4AQAAAAD8H/z/////////////HwAAAAAA+P///////////////wAAAAAAAAD//////////////wMAAAAAAAAAAAA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }; // farm-island grass, 4px cells
+  const MASK = { x0: 150, y0: 800, cell: 4, nx: 150, ny: 70, bits: "4AEAAD38////138AAAAAAAAAABwAALgf/v/////vAQEAAAAAAAAGAADL2f//////z+4/AAAAAACAAQAw8Jz/////////fwAACAAAAAAABHD+////////9z0AAAQAAAAAAAQY+v///////w8OAAA5AAABAMABAPj/////////BwAcAgAAAAAAAAXi/////////wcAAAAAAwApAAgA/P////////8PQOAAAAAAB7gBgP//////////n+BkAAAA8sD/j////////////+GZAQAAgOX+/////////////3/kwAAAAAj9//////////////+nMTAAAAAA////////////////AWgIAAAAABfv////////////P0COCAQAMBiD/////////////w+Ac8wAAAYfwP////////////8BwDwWAACcH+D/////////////BwAfAAAAIwb4/////////////wTCDxwAIJEP////////////////AAADAMDs/P///////////////2ADAAAgP////////////////w/ujAAAiM////////////////8fGAcAgGfC////////////////A4ABAPAA+v///////////////wAQACAAEOL///////////////8AAAAOAZDw//////////////9/AAPgGYBB/P///////////////2cA2AMbAP////////////////8ZAMAAAvD///////////////8fDgBAAP/////////////////LBwIAgIf/////////////////wwEBQMTx////////////////kQAAAD5j/////////////////wAQAMBIiP/9/////////////38AjAgYTKE+//////////////8DABAGP4GMif//////////////AADKwZsgY/D/////////////HwDAP/AAACDw///////////H/wMA4A94EAAA8P//////////8X8gAPgBbA4ABPz/////////78Y9ABAcAGAEAP7//////////4OZfwAAAgBMAMD5//////////9AzP8weAAAHBA0/v////////8/AP7//wcAgAcABv7//////4f/EwB2/n8BAHAMHULw/////3/I/wHAEf4HAAB8FgwAMPP///8f0vABHAAfAAAADwAAAAbU////AxDouwEAAAAAwC+CAOCA+f///wAAuA8AAAAAAOBPQAB/QHz//wsIAEUAAAAAAACABYDrCUD///+dAZAAAAAAAAAAAADw/wD4////Zs4DAAAAAAAAAADw/38Ajv///+0PAAAAAAAAAAAA8E4MfAb//z/4BAAAAAAAAAAAAAAAADz45/wPAAIAAAAAAAAAAAAAAID/HwAfYAYBAAAAAAAAAAAAAADg/wMAgHsAAAAAAAAAAAAAAAAAoLcAAOAcAAAAAAAAAAAAAAAAAAAAAAAcBgAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAEAAAAAAAAAAAAAAAAAAAAAAMcDAAAAAAAAAAAAAAAAAAAAADAABwAAAAAAAAAAAAAAAAAAAAADgAMAAAAAgAAAAAAAAAAAAABwAGAAAAAAAAAAAAAAAAAAAAAADAAQAAAAAAAAAAAAAAAAAAAAAAMMAwAAAAAAAAA=" }; // farm-island grass, 4px cells
   const maskBits = (() => { const b = atob(MASK.bits), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; })();
   function isGrass(xp, yp) {
     const cx = Math.floor((xp * 7.68 - MASK.x0) / MASK.cell), cy = Math.floor((yp * 13.76 - MASK.y0) / MASK.cell);
@@ -42,9 +42,9 @@
   }
   let edit = false, sel = -1, ghost = null, drag = null;
   const LOCKED = [
-    { name: "Jungle", x: 25, y: 13 }, { name: "Lighthouse", x: 85, y: 12 }, { name: "Coop Isle", x: 53, y: 29 },
-    { name: "Windmill", x: 12, y: 33 }, { name: "Ranch", x: 86, y: 33 }, { name: "Mine", x: 11, y: 64 },
-    { name: "Sand Isle", x: 91, y: 79 }, { name: "Fishing Isle", x: 53, y: 82 },
+    { name: "Jungle", x: 25, y: 13 }, { name: "Lighthouse", x: 85, y: 12 }, { name: "Coop Isle", x: 63, y: 26 },
+    { name: "Windmill", x: 14, y: 31 }, { name: "Ranch", x: 86, y: 33 }, { name: "Mine", x: 10, y: 59 },
+    { name: "Fishing Isle", x: 57, y: 82 },
   ];
   const HOME_FOCUS = { x: 45, y: 60 };
 
@@ -236,13 +236,13 @@
       else if (S.seeds > 0) tip = "👆 Tap the plot to plant corn";
       else tip = "🏪 Buy seeds at the Market";
     }
-    if (tip && !edit) h += `<div class="if-tip" style="left:47%;top:75.5%">${tip}</div>`;
+    if (tip && !edit) h += `<div class="if-tip" style="left:47%;top:71%">${tip}</div>`;
     return h;
   }
 
   function shell() {
     const root = $("#if-root");
-    root.innerHTML = `<div class="if-scroll" id="if-sc"><div class="if-map" id="if-map" style="width:${zoom * 100}%;--z:${zoom}"><img class="bg" src="${A}world-animated-base.webp${V}" alt="Island City"><div class="if-water"></div><canvas class="if-fx-canvas" id="if-fx" aria-hidden="true"></canvas><div class="if-sprites" aria-hidden="true"><img class="if-sprite windmill" src="${A}sprite-windmill-blades.webp${V}" alt=""><img class="if-sprite boat-upper" src="${A}sprite-boat-upper.webp${V}" alt=""><img class="if-sprite boat-middle" src="${A}sprite-boat-middle.webp${V}" alt=""><img class="if-sprite pigs" src="${A}sprite-pigs.webp${V}" alt=""><img class="if-sprite cows" src="${A}sprite-cows.webp${V}" alt=""><img class="if-sprite palm" src="${A}sprite-palm-small.webp${V}" alt=""></div><div id="if-objs"></div></div></div>
+    root.innerHTML = `<div class="if-scroll" id="if-sc"><div class="if-map" id="if-map" style="width:${zoom * 100}%;--z:${zoom}"><img class="bg" src="${A}world-animated-base.webp${V}" alt="Island City"><div class="if-water"></div><canvas class="if-fx-canvas" id="if-fx" aria-hidden="true"></canvas><div class="if-sprites" aria-hidden="true"><img class="if-sprite palm" src="${A}sprite-palm-small.webp${V}" alt=""></div><div id="if-objs"></div></div></div>
       <div class="if-top" id="if-hud"></div>
       <div class="if-zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
       <div class="if-bar"><button data-open="market"><i>🏪</i>Market</button><button data-house="1"><i>🏡</i>House</button><button data-edit="1" id="if-editbtn"><i>✏️</i>Build</button><button data-home="1"><i>🎯</i>My Island</button><button data-open="top"><i>🏆</i>Top</button></div>
@@ -284,11 +284,11 @@
       // Sparkling sea highlights.
       glints.forEach(g=>{ctx.globalAlpha=.10+.25*(.5+.5*Math.sin(t*1.35+g.phase));ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(g.x+Math.sin(t*.22+g.phase)*2,g.y,g.r*2.4,g.r*.55,0,0,Math.PI*2);ctx.fill();});
       // Flowing waterfall highlights near the jungle island.
-      for(let i=0;i<18;i++){const y=188+((t*52+i*13)%138);const x=197+Math.sin(i*2.1+t*1.4)*6;ctx.globalAlpha=.18+.24*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+11);ctx.stroke();}
+      for(let i=0;i<18;i++){const y=118+((t*52+i*13)%180);const x=(y<215?240:258)+Math.sin(i*2.1+t*1.4)*5;if(y>208&&y<268)continue;ctx.globalAlpha=.18+.24*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+11);ctx.stroke();}
       // Rotating lighthouse beam.
-      ctx.save();ctx.translate(645,91);ctx.rotate(t*.42);ctx.globalAlpha=.15;const beam=ctx.createLinearGradient(0,0,150,0);beam.addColorStop(0,"rgba(255,246,190,.5)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(150,-24);ctx.lineTo(150,24);ctx.closePath();ctx.fill();ctx.restore();
+      ctx.save();ctx.translate(643,40);ctx.rotate(t*.42);ctx.globalAlpha=.15;const beam=ctx.createLinearGradient(0,0,150,0);beam.addColorStop(0,"rgba(255,246,190,.5)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(150,-24);ctx.lineTo(150,24);ctx.closePath();ctx.fill();ctx.restore();
       // Small moving ripples around the harbor and islands.
-      [[565,760],[704,825],[430,560],[370,1180],[92,900],[625,1210]].forEach((p,i)=>{const q=(t*19+i*17)%54;ctx.globalAlpha=.17*(1-q/54);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.34,2+q*.11,0,0,Math.PI*2);ctx.stroke();});
+      [[520,260],[330,720],[300,420],[470,450],[80,900],[700,1050]].forEach((p,i)=>{const q=(t*19+i*17)%54;ctx.globalAlpha=.17*(1-q/54);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.34,2+q*.11,0,0,Math.PI*2);ctx.stroke();});
       // Small leaf flutter around the jungle, orchard and palm-tree groups.
       leaves.forEach(l=>{const x=l.x+Math.sin(t*.9+l.phase)*3.5,y=l.y+Math.cos(t*1.1+l.phase)*2.2;ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*1.4+l.phase)*.7);ctx.globalAlpha=.22+.18*(.5+.5*Math.sin(t+l.phase));ctx.fillStyle="#8bdc55";ctx.beginPath();ctx.ellipse(0,0,l.r*1.8,l.r*.75,.2,0,Math.PI*2);ctx.fill();ctx.restore();});
       // Schools of colorful fish move through the lower reef water; bubbles rise continuously.
@@ -481,7 +481,7 @@
   }
 
   async function boot(root) {
-    const imgs = ["world", "soil", "c1", "c2", "c3", "house1", "house2"];
+    const imgs = ["world-animated-base", "soil", "c1", "c2", "c3", "house1", "house2"];
     const total = imgs.length + 1; let done = 0;
     const step = () => { done++; const pc = Math.round(done / total * 100); const g = $("#if-pg"), t = $("#if-pt"); if (g) g.style.width = pc + "%"; if (t) t.textContent = `Loading… ${pc}%`; };
     const pics = imgs.map((n) => new Promise((ok) => { const i = new Image(); i.onload = i.onerror = () => { step(); ok(); }; i.src = A + n + ".webp" + V; }));
