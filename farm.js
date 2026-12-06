@@ -6,27 +6,29 @@
   const tg = window.Telegram?.WebApp;
   const API = (window.VIDEOSPACE_CONFIG?.GAME_API_URL || "").replace(/\/$/, "");
   const A = "assets/farm/";
-  const V = "?v=17";
+  const V = "?v=20";
   const COIN = '<img src="assets/coin.png" class="if-coin" alt="">';
   let S = null, zoom = 2, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
 
-  /* World layout, in percent of the map image (768x1376). 
+  /* World layout, in percent of the map image (768x886). 
      Central farm island is the main house + plot zone (Lv1–10 house grows here). */
-  const HOUSE = { x: 34, base: 48, w: (lv) => 11 + lv * 1.25 };        // centre of the main grassy farm island
+  const HOUSE = { x: 30, base: 50, w: (lv) => 10 + lv * 1.2 };        // centre of the main grassy farm island
   /* The four stalls already drawn on the market plaza: two open, two kept for future features. */
   const SHOPS = [
-    { id: "crops", name: "Crops shop", x: 72.0, y: 41.0 },
-    { id: "meat", name: "Chicken & Pork shop", x: 84.6, y: 41.0 },
-    { id: "s3", name: "Shop", x: 65.2, y: 43.4, locked: true },
-    { id: "s4", name: "Shop", x: 91.0, y: 43.2, locked: true },
+    { id: "crops", name: "Crops shop", x: 58, y: 58 },
+    { id: "meat", name: "Chicken & Pork shop", x: 72, y: 58 },
+    { id: "s3", name: "Shop", x: 52, y: 61, locked: true },
+    { id: "s4", name: "Shop", x: 78, y: 61, locked: true },
   ];
   /* Plots: main farming island (central grass). */
   const PW = 10.5, PH = 4.2;                                             // plot size, % of map width / height
-  const AREA = { x0: 22, x1: 72, y0: 42, y1: 68 };                     // central farm island grass for plots
+  const AREA = { x0: 16, x1: 48, y0: 38, y1: 56 };                     // central farm island grass for plots
   const MASK = { x0: 150, y0: 800, cell: 4, nx: 150, ny: 70, bits: "4AEAAD38////138AAAAAAAAAABwAALgf/v/////vAQEAAAAAAAAGAADL2f//////z+4/AAAAAACAAQAw8Jz/////////fwAACAAAAAAABHD+////////9z0AAAQAAAAAAAQY+v///////w8OAAA5AAABAMABAPj/////////BwAcAgAAAAAAAAXi/////////wcAAAAAAwApAAgA/P////////8PQOAAAAAAB7gBgP//////////n+BkAAAA8sD/j////////////+GZAQAAgOX+/////////////3/kwAAAAAj9//////////////+nMTAAAAAA////////////////AWgIAAAAABfv////////////P0COCAQAMBiD/////////////w+Ac8wAAAYfwP////////////8BwDwWAACcH+D/////////////BwAfAAAAIwb4/////////////wTCDxwAIJEP////////////////AAADAMDs/P///////////////2ADAAAgP////////////////w/ujAAAiM////////////////8fGAcAgGfC////////////////A4ABAPAA+v///////////////wAQACAAEOL///////////////8AAAAOAZDw//////////////9/AAPgGYBB/P///////////////2cA2AMbAP////////////////8ZAMAAAvD///////////////8fDgBAAP/////////////////LBwIAgIf/////////////////wwEBQMTx////////////////kQAAAD5j/////////////////wAQAMBIiP/9/////////////38AjAgYTKE+//////////////8DABAGP4GMif//////////////AADKwZsgY/D/////////////HwDAP/AAACDw///////////H/wMA4A94EAAA8P//////////8X8gAPgBbA4ABPz/////////78Y9ABAcAGAEAP7//////////4OZfwAAAgBMAMD5//////////9AzP8weAAAHBA0/v////////8/AP7//wcAgAcABv7//////4f/EwB2/n8BAHAMHULw/////3/I/wHAEf4HAAB8FgwAMPP///8f0vABHAAfAAAADwAAAAbU////AxDouwEAAAAAwC+CAOCA+f///wAAuA8AAAAAAOBPQAB/QHz//wsIAEUAAAAAAACABYDrCUD///+dAZAAAAAAAAAAAADw/wD4////Zs4DAAAAAAAAAADw/38Ajv///+0PAAAAAAAAAAAA8E4MfAb//z/4BAAAAAAAAAAAAAAAADz45/wPAAIAAAAAAAAAAAAAAID/HwAfYAYBAAAAAAAAAAAAAADg/wMAgHsAAAAAAAAAAAAAAAAAoLcAAOAcAAAAAAAAAAAAAAAAAAAAAAAcBgAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAEAAAAAAAAAAAAAAAAAAAAAAMcDAAAAAAAAAAAAAAAAAAAAADAABwAAAAAAAAAAAAAAAAAAAAADgAMAAAAAgAAAAAAAAAAAAABwAGAAAAAAAAAAAAAAAAAAAAAADAAQAAAAAAAAAAAAAAAAAAAAAAMMAwAAAAAAAAA=" }; // farm-island grass, 4px cells
   const maskBits = (() => { const b = atob(MASK.bits), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; })();
   function isGrass(xp, yp) {
-    const cx = Math.floor((xp * 7.68 - MASK.x0) / MASK.cell), cy = Math.floor((yp * 13.76 - MASK.y0) / MASK.cell);
+    // New map: allow planting on the central farm island grass (AREA). Mask kept for future fine-tuning.
+    if (xp >= AREA.x0 && xp <= AREA.x1 && yp >= AREA.y0 && yp <= AREA.y1) return true;
+    const cx = Math.floor((xp * 7.68 - MASK.x0) / MASK.cell), cy = Math.floor((yp * 8.86 - MASK.y0) / MASK.cell);
     if (cx < 0 || cy < 0 || cx >= MASK.nx || cy >= MASK.ny) return false;
     const i = cy * MASK.nx + cx; return !!(maskBits[i >> 3] & (1 << (i & 7)));
   }
@@ -44,13 +46,13 @@
   let edit = false, sel = -1, ghost = null, drag = null;
   /* Progressive unlock zones – house level required to open */
   const ZONES = [
-    { id: "windmill", name: "Windmill", x: 13, y: 31, unlock: 5,  icon: "🌀", desc: "Mill wheat into flour", reward: "Unlocks Wheat processing" },
-    { id: "coop",     name: "Coop Isle", x: 62, y: 26, unlock: 6,  icon: "🐔", desc: "Raise chickens for eggs", reward: "Chicken coop opens" },
-    { id: "ranch",    name: "Ranch", x: 85, y: 32, unlock: 8,  icon: "🐷", desc: "Raise pigs & cows", reward: "Animal ranch opens" },
-    { id: "mine",     name: "Mine", x: 11, y: 60, unlock: 12, icon: "⛏️", desc: "Dig for ore & gems", reward: "Mining tools unlocked" },
-    { id: "lighthouse", name: "Lighthouse", x: 86, y: 11, unlock: 15, icon: "🗼", desc: "Fish & sea trade", reward: "Fishing boat unlocked" },
-    { id: "jungle",   name: "Jungle", x: 23, y: 12, unlock: 20, icon: "🌴", desc: "Rare tropical crops", reward: "Exotic seeds unlocked" },
-    { id: "fishing",  name: "Fishing Isle", x: 55, y: 83, unlock: 10, icon: "🎣", desc: "Catch fish for the market", reward: "Fishing spot opens" },
+    { id: "windmill", name: "Windmill", x: 12, y: 28, unlock: 5,  icon: "🌀", desc: "Mill wheat into flour", reward: "Unlocks Wheat processing" },
+    { id: "coop",     name: "Coop Isle", x: 48, y: 24, unlock: 6,  icon: "🐔", desc: "Raise chickens for eggs", reward: "Chicken coop opens" },
+    { id: "ranch",    name: "Ranch", x: 82, y: 28, unlock: 8,  icon: "🐷", desc: "Raise pigs & cows", reward: "Animal ranch opens" },
+    { id: "mine",     name: "Mine", x: 10, y: 72, unlock: 12, icon: "⛏️", desc: "Dig for ore & gems", reward: "Mining tools unlocked" },
+    { id: "lighthouse", name: "Lighthouse", x: 88, y: 8, unlock: 15, icon: "🗼", desc: "Fish & sea trade", reward: "Fishing boat unlocked" },
+    { id: "jungle",   name: "Jungle", x: 22, y: 10, unlock: 20, icon: "🌴", desc: "Rare tropical crops", reward: "Exotic seeds unlocked" },
+    { id: "fishing",  name: "Fishing Isle", x: 55, y: 88, unlock: 10, icon: "🎣", desc: "Catch fish for the market", reward: "Fishing spot opens" },
   ];
   /* Daily quests – tracked client-side, rewards claimed via server when possible */
   const QUEST_DEFS = [
@@ -60,7 +62,7 @@
     { id: "sell10",    name: "Sell 10 corn",       target: 10, icon: "💰", reward: 20 },
   ];
   let quests = null; // loaded from localStorage
-  const HOME_FOCUS = { x: 38, y: 52 };
+  const HOME_FOCUS = { x: 32, y: 48 };
 
   const css = `
   #if-root{position:fixed;inset:0;z-index:200;overflow:hidden;background:#27b7cf;user-select:none;-webkit-user-select:none}
@@ -90,6 +92,32 @@
   .if-sprite.palm{left:16%;top:67%;width:8.5%;animation:ifPalm 3.2s ease-in-out infinite}
   @keyframes ifPalm{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2.5deg)}}
   @media(prefers-reduced-motion:reduce){.if-sprite{animation:none!important}}
+
+  /* Landscape mode – full sideways play on phone */
+  @media (orientation: landscape) {
+    .if-top{left:8px;right:auto;top:8px;flex-direction:column;align-items:flex-start;max-width:38vw;gap:4px}
+    .if-top .if-chip{font-size:11px;padding:4px 8px}
+    .if-zoom{right:8px;top:8px}
+    .if-bar{
+      left:auto;right:8px;bottom:auto;top:50%;transform:translateY(-50%);
+      flex-direction:column;width:58px;padding:8px 4px;border-radius:18px;
+      max-height:80vh;overflow-y:auto
+    }
+    .if-bar button{flex:none;width:100%;padding:7px 0;font-size:9px;gap:2px}
+    .if-bar button i{font-size:18px}
+    .if-build{left:8px;right:72px;bottom:8px}
+    .if-modal>div{max-width:min(480px,72vw);max-height:92vh}
+    .if-map{max-height:none}
+    /* map fills height better when sideways */
+    .if-scroll{inset:0}
+  }
+  @media (orientation: landscape) and (max-height: 420px) {
+    .if-bar button{padding:5px 0;font-size:8px}
+    .if-bar button i{font-size:16px}
+    .if-zoom button{width:30px;height:30px;font-size:15px}
+    .if-top .if-chip{font-size:10px}
+  }
+
   @keyframes ifShine{from{background-position:100% 0}to{background-position:-200% 0}}
   .if-obj{position:absolute;border:0;background:none;padding:0;transform:translateX(-50%)}
   .if-obj>img{display:block;width:100%;height:auto;filter:drop-shadow(0 .6em .6em rgba(0,0,0,.3))}
@@ -299,7 +327,7 @@
       else if (S.seeds > 0) tip = "👆 Tap an empty plot to plant";
       else tip = "🏪 Buy seeds at the Market";
     }
-    if (tip && !edit) h += `<div class="if-tip" style="left:38%;top:58%">${tip}</div>`;
+    if (tip && !edit) h += `<div class="if-tip" style="left:32%;top:52%">${tip}</div>`;
     return h;
   }
 
@@ -321,20 +349,20 @@
     const ctx = canvas.getContext("2d", { alpha: true });
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Clean water-focused effects only (no cartoon fish/coral that clash with the painted map)
-    const glints = Array.from({length:48}, (_,i)=>({x:((i*97+31)%768),y:((i*173+83)%1376),r:1+(i%3)*.55,phase:i*.91}));
+    const glints = Array.from({length:48}, (_,i)=>({x:((i*97+31)%768),y:((i*173+83)%886),r:1+(i%3)*.55,phase:i*.91}));
     const bubbles = Array.from({length:22},(_,i)=>({x:20+(i*71)%720,y:1100+(i*53)%260,r:1+(i%3)*.6,phase:i*1.6}));
     let dpr=1;
-    const resize=()=>{const r=map.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr*r.width/768,0,0,dpr*r.height/1376,0,0);};
+    const resize=()=>{const r=map.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr*r.width/768,0,0,dpr*r.height/886,0,0);};
     resize(); if (window.ResizeObserver) {fxObserver=new ResizeObserver(resize);fxObserver.observe(map);}
     const t0=performance.now();
     const frame=(now)=>{
-      if (!canvas.isConnected) return;ctx.clearRect(0,0,768,1376);const t=(now-t0)/1000;
+      if (!canvas.isConnected) return;ctx.clearRect(0,0,768,886);const t=(now-t0)/1000;
       // Sparkling sea highlights (clean water shimmer).
       glints.forEach(g=>{ctx.globalAlpha=.09+.22*(.5+.5*Math.sin(t*1.35+g.phase));ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(g.x+Math.sin(t*.22+g.phase)*2,g.y,g.r*2.3,g.r*.5,0,0,Math.PI*2);ctx.fill();});
       // Flowing waterfall highlights.
       for(let i=0;i<16;i++){const y=118+((t*48+i*14)%175);const x=(y<215?240:258)+Math.sin(i*2.1+t*1.3)*5;if(y>208&&y<268)continue;ctx.globalAlpha=.16+.22*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+11);ctx.stroke();}
       // Soft rotating lighthouse beam.
-      ctx.save();ctx.translate(655,42);ctx.rotate(t*.48);ctx.globalAlpha=.18;const beam=ctx.createLinearGradient(0,0,160,0);beam.addColorStop(0,"rgba(255,248,200,.55)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(160,-26);ctx.lineTo(160,26);ctx.closePath();ctx.fill();ctx.restore();
+      ctx.save();ctx.translate(680,35);ctx.rotate(t*.48);ctx.globalAlpha=.18;const beam=ctx.createLinearGradient(0,0,160,0);beam.addColorStop(0,"rgba(255,248,200,.55)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(160,-26);ctx.lineTo(160,26);ctx.closePath();ctx.fill();ctx.restore();
       // Gentle water ripples around islands and harbor.
       [[520,260],[330,720],[300,420],[470,450],[80,900],[700,1050],[400,1100]].forEach((p,i)=>{const q=(t*17+i*19)%50;ctx.globalAlpha=.15*(1-q/50);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.32,2+q*.1,0,0,Math.PI*2);ctx.stroke();});
       // Soft rising bubbles only (natural water feel).
@@ -681,7 +709,14 @@
     root.innerHTML = `<div class="if-splash"><img src="${A}icon.webp${V}" alt=""><h1>Island City</h1><div class="if-prog"><i id="if-pg"></i></div><small id="if-pt">Loading… 0%</small><button class="if-x" data-close="1">✕</button></div>`;
     boot(root);
     clearInterval(timer); timer = setInterval(tick, 1000);
-    try { tg?.BackButton?.show(); tg?.BackButton?.onClick(closeGame); tg?.disableVerticalSwipes?.(); } catch {}
+    try {
+      tg?.ready?.();
+      tg?.expand?.();
+      tg?.requestFullscreen?.();
+      tg?.BackButton?.show();
+      tg?.BackButton?.onClick(closeGame);
+      tg?.disableVerticalSwipes?.();
+    } catch {}
     haptic("medium");
   }
   function closeGame() {
