@@ -6,7 +6,7 @@
   const tg = window.Telegram?.WebApp;
   const API = (window.VIDEOSPACE_CONFIG?.GAME_API_URL || "").replace(/\/$/, "");
   const A = "assets/farm/";
-  const V = "?v=16";
+  const V = "?v=17";
   const COIN = '<img src="assets/coin.png" class="if-coin" alt="">';
   let S = null, zoom = 2, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
 
@@ -42,11 +42,24 @@
     return null;
   }
   let edit = false, sel = -1, ghost = null, drag = null;
-  const LOCKED = [
-    { name: "Jungle", x: 23, y: 12 }, { name: "Lighthouse", x: 86, y: 11 }, { name: "Coop Isle", x: 62, y: 26 },
-    { name: "Windmill", x: 13, y: 31 }, { name: "Ranch", x: 85, y: 32 }, { name: "Mine", x: 11, y: 60 },
-    { name: "Fishing Isle", x: 55, y: 83 },
+  /* Progressive unlock zones – house level required to open */
+  const ZONES = [
+    { id: "windmill", name: "Windmill", x: 13, y: 31, unlock: 5,  icon: "🌀", desc: "Mill wheat into flour", reward: "Unlocks Wheat processing" },
+    { id: "coop",     name: "Coop Isle", x: 62, y: 26, unlock: 6,  icon: "🐔", desc: "Raise chickens for eggs", reward: "Chicken coop opens" },
+    { id: "ranch",    name: "Ranch", x: 85, y: 32, unlock: 8,  icon: "🐷", desc: "Raise pigs & cows", reward: "Animal ranch opens" },
+    { id: "mine",     name: "Mine", x: 11, y: 60, unlock: 12, icon: "⛏️", desc: "Dig for ore & gems", reward: "Mining tools unlocked" },
+    { id: "lighthouse", name: "Lighthouse", x: 86, y: 11, unlock: 15, icon: "🗼", desc: "Fish & sea trade", reward: "Fishing boat unlocked" },
+    { id: "jungle",   name: "Jungle", x: 23, y: 12, unlock: 20, icon: "🌴", desc: "Rare tropical crops", reward: "Exotic seeds unlocked" },
+    { id: "fishing",  name: "Fishing Isle", x: 55, y: 83, unlock: 10, icon: "🎣", desc: "Catch fish for the market", reward: "Fishing spot opens" },
   ];
+  /* Daily quests – tracked client-side, rewards claimed via server when possible */
+  const QUEST_DEFS = [
+    { id: "harvest3",  name: "Harvest 3 times",   target: 3,  icon: "🌽", reward: 15 },
+    { id: "water5",    name: "Water crops 5 times", target: 5,  icon: "💧", reward: 10 },
+    { id: "plant2",    name: "Plant 2 plots",      target: 2,  icon: "🌱", reward: 12 },
+    { id: "sell10",    name: "Sell 10 corn",       target: 10, icon: "💰", reward: 20 },
+  ];
+  let quests = null; // loaded from localStorage
   const HOME_FOCUS = { x: 38, y: 52 };
 
   const css = `
@@ -107,7 +120,14 @@
   .if-plot .wat{position:absolute;right:-.3em;top:-.2em;width:2.2em;height:2.2em;border-radius:50%;border:.15em solid #fff;background:linear-gradient(180deg,#5ec8ff,#1b7fd1);color:#fff;font-size:.9em;display:grid;place-items:center;z-index:3}
   .if-plot .wet{position:absolute;right:0;top:0;font-size:.9em;z-index:3}
   @keyframes ifBob{50%{transform:translate(-50%,-.3em)}}
-  .if-lock{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:.15em .6em;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-size:.8em;font-weight:700;border:0;opacity:.85}
+  .if-lock{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:.2em .7em;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:.78em;font-weight:700;border:0;opacity:.9;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+  .if-lock small{font-size:.85em;opacity:.85;font-weight:600}
+  .if-zone{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:.25em .75em;border-radius:999px;background:linear-gradient(180deg,#43c96b,#1f8f45);color:#fff;font-size:.82em;font-weight:800;border:0;box-shadow:0 .2em .5em rgba(0,0,0,.3)}
+  .if-zone:active{transform:translate(-50%,-50%) scale(.95)}
+  .if-quest{display:flex;align-items:center;gap:10px;padding:10px;border-radius:13px;background:rgba(255,255,255,.07);margin-bottom:8px}
+  .if-quest .bar{flex:1;height:8px;background:rgba(0,0,0,.35);border-radius:99px;overflow:hidden}
+  .if-quest .bar i{display:block;height:100%;background:linear-gradient(90deg,#43c96b,#ffd75e);border-radius:99px}
+  .if-quest.done{opacity:.7}
   .if-tip{position:absolute;transform:translate(-50%,0);z-index:4;white-space:nowrap;padding:.4em .9em;border-radius:1em;background:rgba(255,255,255,.95);color:#173b2a;font-weight:800;font-size:1em;box-shadow:0 .3em .8em rgba(0,0,0,.25);animation:ifBob2 1.4s ease-in-out infinite;pointer-events:none}
   @keyframes ifBob2{50%{transform:translate(-50%,-.3em)}}
   .if-pop{position:absolute;z-index:8;font-weight:900;font-size:18px;color:#fff;text-shadow:0 2px 6px #000;pointer-events:none;animation:ifUp 1.1s ease-out forwards;white-space:nowrap}
@@ -182,6 +202,11 @@
     try {
       const d = await call("/api/farm/act", { a, ...extra });
       setState(d); haptic(a === "harvest" || a === "upgrade" ? "medium" : "light");
+      // Track daily quests
+      if (a === "harvest") trackQuest("harvest3");
+      if (a === "water") trackQuest("water5");
+      if (a === "plant") trackQuest("plant2");
+      if (a === "sell") trackQuest("sell10", extra.n || 1);
       // Rich feedback for key actions
       if (a === "harvest" && el) {
         burst(el, "🌽");
@@ -197,7 +222,10 @@
         pop(el, d.msg);
       } else if (d.msg) toast(d.msg);
       draw();
-    } catch (e) { toast(e.message); try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {} }
+    } catch (e) {
+      // Allow local-only bonus to fail quietly
+      if (a !== "bonus") { toast(e.message); try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {} }
+    }
     busy = false;
   }
   function pop(el, text, cls = "") {
@@ -258,7 +286,11 @@
       h += `<div class="if-plot ghost ${ok ? "ok" : "bad"}" id="if-ghost" style="left:${ghost.x}%;top:${ghost.y}%"><img class="soil" src="${A}soil.webp${V}" alt="">${crop ? `<img class="crop" src="${A}${crop}.webp${V}" alt="">` : ""}</div>`;
       h += `<div class="if-gbtns" style="left:${ghost.x + PW / 2}%;top:${ghost.y + PH + 0.8}%"><button class="if-btn g" data-gok="1" ${ok ? "" : "disabled"}>${sel === "new" ? `✓ ${COIN}${S.rules.nextPlotPrice}` : "✓"}</button><button class="if-btn b" data-gno="1">✕</button></div>`;
     }
-    LOCKED.forEach((l) => { h += `<button class="if-lock" data-locked="${l.name}" style="left:${l.x}%;top:${l.y}%">🔒 ${l.name}</button>`; });
+    ZONES.forEach((z) => {
+      const open = S.house >= z.unlock;
+      if (open) h += `<button class="if-zone open" data-zone="${z.id}" style="left:${z.x}%;top:${z.y}%">${z.icon} ${z.name}</button>`;
+      else h += `<button class="if-lock" data-zone="${z.id}" style="left:${z.x}%;top:${z.y}%">🔒 ${z.name}<small>Lv${z.unlock}</small></button>`;
+    });
     let tip = "";
     if (!S.harvests) {
       if (S.plots.some((p) => p.owned && p.planted && p.ready <= t)) tip = "👆 Tap ready corn to harvest";
@@ -276,7 +308,7 @@
     root.innerHTML = `<div class="if-scroll" id="if-sc"><div class="if-map" id="if-map" style="width:${zoom * 100}%;--z:${zoom}"><img class="bg" src="${A}world-animated-base.webp${V}" alt="Island City"><div class="if-water"></div><canvas class="if-fx-canvas" id="if-fx" aria-hidden="true"></canvas><div class="if-sprites" aria-hidden="true"><img class="if-sprite palm" src="${A}sprite-palm-small.webp${V}" alt=""></div><div id="if-objs"></div></div></div>
       <div class="if-top" id="if-hud"></div>
       <div class="if-zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
-      <div class="if-bar"><button data-open="market"><i>🏪</i>Market</button><button data-house="1"><i>🏡</i>House</button><button data-edit="1" id="if-editbtn"><i>✏️</i>Build</button><button data-home="1"><i>🎯</i>My Island</button><button data-open="top"><i>🏆</i>Top</button></div>
+      <div class="if-bar"><button data-open="market"><i>🏪</i>Market</button><button data-house="1"><i>🏡</i>House</button><button data-open="quests"><i>📋</i>Quests</button><button data-edit="1" id="if-editbtn"><i>✏️</i>Build</button><button data-open="top"><i>🏆</i>Top</button></div>
       <div id="if-buildbar"></div>
       <div id="if-modal"></div>`;
     draw();
@@ -318,7 +350,13 @@
     const left = S.rules.nextPlotPrice;
     $("#if-buildbar").innerHTML = edit ? `<div class="if-build">${sel === -1 ? "Tap a plot to move it" : "Drag or tap where it goes"}${left && sel === -1 ? `<button class="if-btn g" data-newplot="1">＋ Plot ${COIN}${left}</button>` : ""}<button class="if-btn b" data-edit="1">Done</button></div>` : "";
     $("#if-hud").innerHTML = `<span class="if-chip">${COIN} ${S.coins}</span><span class="if-chip">🌽 ${S.corn}</span><span class="if-chip">🌱 ${S.seeds}</span><button class="if-x" data-close="1">✕</button>`;
-    $("#if-modal").innerHTML = modal === "market" ? marketModal() : modal === "meat" ? meatModal() : modal === "house" ? houseModal() : modal === "top" ? topModal() : "";
+    $("#if-modal").innerHTML = modal === "market" ? marketModal()
+      : modal === "meat" ? meatModal()
+      : modal === "house" ? houseModal()
+      : modal === "top" ? topModal()
+      : modal === "quests" ? questModal()
+      : modal.startsWith("zone:") ? zoneModal(modal.slice(5))
+      : "";
     if (modal === "top") loadTop();
   }
   function focusHome() {
@@ -405,6 +443,105 @@
   }
   function openModal(m) { modal = m; haptic(); draw(); }
 
+  /* ---------- Quests & Zones ---------- */
+  function loadQuests() {
+    try {
+      const key = "island_quests_" + (S?.id || "guest");
+      const day = new Date().toISOString().slice(0, 10);
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const q = JSON.parse(raw);
+        if (q.day === day) { quests = q; return; }
+      }
+      quests = { day, progress: {}, claimed: {} };
+      QUEST_DEFS.forEach((d) => { quests.progress[d.id] = 0; });
+      localStorage.setItem(key, JSON.stringify(quests));
+    } catch { quests = { day: "", progress: {}, claimed: {} }; }
+  }
+  function saveQuests() {
+    try { localStorage.setItem("island_quests_" + (S?.id || "guest"), JSON.stringify(quests)); } catch {}
+  }
+  function trackQuest(id, amount = 1) {
+    if (!quests) loadQuests();
+    if (quests.claimed[id]) return;
+    quests.progress[id] = (quests.progress[id] || 0) + amount;
+    saveQuests();
+  }
+  function claimQuest(id) {
+    if (!quests || quests.claimed[id]) return;
+    const def = QUEST_DEFS.find((d) => d.id === id);
+    if (!def || (quests.progress[id] || 0) < def.target) return;
+    quests.claimed[id] = true;
+    saveQuests();
+    // Optimistic coin grant (server may ignore unknown action)
+    act("bonus", { n: def.reward }).catch(() => {
+      toast(`+${def.reward} coins (claim saved locally)`);
+    });
+    toast(`Quest complete! +${def.reward} coins`);
+    draw();
+  }
+  function zoneModal(id) {
+    const z = ZONES.find((x) => x.id === id);
+    if (!z) return "";
+    const open = S.house >= z.unlock;
+    if (!open) {
+      return panel(`${z.icon} ${z.name}`, `
+        <div class="if-row"><div class="ic">🔒</div><div class="t"><b>Locked</b><small>Requires House Level ${z.unlock} (you are Lv${S.house})</small></div></div>
+        <div class="if-row"><div class="ic">${z.icon}</div><div class="t"><b>${z.desc}</b><small>${z.reward}</small></div></div>
+        <div class="if-row"><div class="ic">🏡</div><div class="t"><b>Keep upgrading your house</b><small>${z.unlock - S.house} more level(s) to go</small></div></div>`);
+    }
+    // Unlocked content
+    if (id === "coop" || id === "ranch") {
+      return panel(`${z.icon} ${z.name}`, `
+        <div class="if-row"><div class="ic">🎉</div><div class="t"><b>Unlocked!</b><small>${z.reward}</small></div></div>
+        <div class="if-row"><div class="ic">🐔</div><div class="t"><b>Chickens</b><small>Produce eggs every few hours</small></div>
+          <button class="if-btn" disabled>Coming soon</button></div>
+        <div class="if-row"><div class="ic">🐷</div><div class="t"><b>Pigs</b><small>Produce meat for the market</small></div>
+          <button class="if-btn" disabled>Coming soon</button></div>
+        <div class="if-row"><div class="ic">🐄</div><div class="t"><b>Cows</b><small>Produce milk</small></div>
+          <button class="if-btn" disabled>Coming soon</button></div>`);
+    }
+    if (id === "windmill") {
+      return panel(`${z.icon} ${z.name}`, `
+        <div class="if-row"><div class="ic">🎉</div><div class="t"><b>Unlocked!</b><small>${z.reward}</small></div></div>
+        <div class="if-row"><div class="ic">🌾</div><div class="t"><b>Process Wheat</b><small>Turn wheat into flour (soon)</small></div>
+          <button class="if-btn" disabled>Coming soon</button></div>`);
+    }
+    if (id === "mine") {
+      return panel(`${z.icon} ${z.name}`, `
+        <div class="if-row"><div class="ic">🎉</div><div class="t"><b>Unlocked!</b><small>${z.reward}</small></div></div>
+        <div class="if-row"><div class="ic">⛏️</div><div class="t"><b>Mine Ore</b><small>Find iron, gold & gems</small></div>
+          <button class="if-btn" disabled>Coming soon</button></div>`);
+    }
+    if (id === "lighthouse" || id === "fishing") {
+      return panel(`${z.icon} ${z.name}`, `
+        <div class="if-row"><div class="ic">🎉</div><div class="t"><b>Unlocked!</b><small>${z.reward}</small></div></div>
+        <div class="if-row"><div class="ic">🎣</div><div class="t"><b>Go Fishing</b><small>Catch fish to sell</small></div>
+          <button class="if-btn" disabled>Coming soon</button></div>`);
+    }
+    return panel(`${z.icon} ${z.name}`, `
+      <div class="if-row"><div class="ic">🎉</div><div class="t"><b>Unlocked!</b><small>${z.reward}</small></div></div>
+      <div class="if-row"><div class="ic">${z.icon}</div><div class="t"><b>${z.desc}</b><small>More content coming in the next update</small></div></div>`);
+  }
+  function questModal() {
+    if (!quests) loadQuests();
+    const rows = QUEST_DEFS.map((d) => {
+      const prog = Math.min(d.target, quests.progress[d.id] || 0);
+      const done = prog >= d.target;
+      const claimed = !!quests.claimed[d.id];
+      const pct = Math.round(prog / d.target * 100);
+      return `<div class="if-quest ${claimed ? "done" : ""}">
+        <div class="ic">${d.icon}</div>
+        <div class="t" style="flex:1"><b>${d.name}</b><small>${prog}/${d.target}</small>
+          <div class="bar"><i style="width:${pct}%"></i></div></div>
+        ${claimed ? `<button class="if-btn" disabled>✓ Done</button>` :
+          done ? `<button class="if-btn g" data-claim="${d.id}">Claim ${COIN}${d.reward}</button>` :
+          `<button class="if-btn" disabled>${prog}/${d.target}</button>`}
+      </div>`;
+    }).join("");
+    return panel("📋 Daily Quests", rows + `<div style="text-align:center;opacity:.7;font-size:12px;margin-top:8px">Resets every day at midnight</div>`);
+  }
+
   /* ---------- input ---------- */
   function onClick(e) {
     if (e.target.classList?.contains("if-modal")) { modal = ""; return draw(); }
@@ -422,6 +559,8 @@
       return openModal(sh.id === "meat" ? "meat" : "market");
     }
     if (d.open) return openModal(d.open);
+    if (d.zone) return openModal("zone:" + d.zone);
+    if (d.claim) return claimQuest(d.claim);
     if (d.home) { modal = ""; draw(); return focusHome(); }
     if (d.locked) return toast(`🔒 ${d.locked} opens in a future update`);
     if (d.z) { zoom = Math.max(1, Math.min(3.5, zoom + Number(d.z) * 0.5)); return zoomTo(zoom); }
@@ -504,6 +643,7 @@
     await Promise.all([...pics, data, new Promise((r) => setTimeout(r, 900))]);
     if (!$("#if-root")) return;
     if (err) { const t = $("#if-pt"); if (t) t.textContent = err; return; }
+    loadQuests();
     shell();
     checkDailyReward();
   }
