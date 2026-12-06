@@ -12,25 +12,34 @@
 
   /* World layout, in percent of the map image (768x886). 
      Central farm island is the main house + plot zone (Lv1–10 house grows here). */
-  const HOUSE = { x: 30, base: 50, w: (lv) => 10 + lv * 1.2 };        // centre of the main grassy farm island
+  const HOUSE = { x: 30.5, base: 56, w: (lv) => 10 + lv * 1.2 };        // centre of the main grassy farm island
   /* The four stalls already drawn on the market plaza: two open, two kept for future features. */
   const SHOPS = [
-    { id: "crops", name: "Crops shop", x: 58, y: 58 },
-    { id: "meat", name: "Chicken & Pork shop", x: 72, y: 58 },
-    { id: "s3", name: "Shop", x: 52, y: 61, locked: true },
-    { id: "s4", name: "Shop", x: 78, y: 61, locked: true },
+    { id: "crops", name: "Crops shop", x: 70, y: 54 },
+    { id: "meat", name: "Chicken & Pork shop", x: 81.5, y: 54 },
+    { id: "s3", name: "Shop", x: 64, y: 57.5, locked: true },
+    { id: "s4", name: "Shop", x: 88, y: 57.5, locked: true },
   ];
-  /* Plots: main farming island (central grass). */
-  const PW = 10.5, PH = 4.2;                                             // plot size, % of map width / height
-  const AREA = { x0: 16, x1: 48, y0: 38, y1: 56 };                     // central farm island grass for plots
-  const MASK = { x0: 150, y0: 800, cell: 4, nx: 150, ny: 70, bits: "4AEAAD38////138AAAAAAAAAABwAALgf/v/////vAQEAAAAAAAAGAADL2f//////z+4/AAAAAACAAQAw8Jz/////////fwAACAAAAAAABHD+////////9z0AAAQAAAAAAAQY+v///////w8OAAA5AAABAMABAPj/////////BwAcAgAAAAAAAAXi/////////wcAAAAAAwApAAgA/P////////8PQOAAAAAAB7gBgP//////////n+BkAAAA8sD/j////////////+GZAQAAgOX+/////////////3/kwAAAAAj9//////////////+nMTAAAAAA////////////////AWgIAAAAABfv////////////P0COCAQAMBiD/////////////w+Ac8wAAAYfwP////////////8BwDwWAACcH+D/////////////BwAfAAAAIwb4/////////////wTCDxwAIJEP////////////////AAADAMDs/P///////////////2ADAAAgP////////////////w/ujAAAiM////////////////8fGAcAgGfC////////////////A4ABAPAA+v///////////////wAQACAAEOL///////////////8AAAAOAZDw//////////////9/AAPgGYBB/P///////////////2cA2AMbAP////////////////8ZAMAAAvD///////////////8fDgBAAP/////////////////LBwIAgIf/////////////////wwEBQMTx////////////////kQAAAD5j/////////////////wAQAMBIiP/9/////////////38AjAgYTKE+//////////////8DABAGP4GMif//////////////AADKwZsgY/D/////////////HwDAP/AAACDw///////////H/wMA4A94EAAA8P//////////8X8gAPgBbA4ABPz/////////78Y9ABAcAGAEAP7//////////4OZfwAAAgBMAMD5//////////9AzP8weAAAHBA0/v////////8/AP7//wcAgAcABv7//////4f/EwB2/n8BAHAMHULw/////3/I/wHAEf4HAAB8FgwAMPP///8f0vABHAAfAAAADwAAAAbU////AxDouwEAAAAAwC+CAOCA+f///wAAuA8AAAAAAOBPQAB/QHz//wsIAEUAAAAAAACABYDrCUD///+dAZAAAAAAAAAAAADw/wD4////Zs4DAAAAAAAAAADw/38Ajv///+0PAAAAAAAAAAAA8E4MfAb//z/4BAAAAAAAAAAAAAAAADz45/wPAAIAAAAAAAAAAAAAAID/HwAfYAYBAAAAAAAAAAAAAADg/wMAgHsAAAAAAAAAAAAAAAAAoLcAAOAcAAAAAAAAAAAAAAAAAAAAAAAcBgAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAEAAAAAAAAAAAAAAAAAAAAAAMcDAAAAAAAAAAAAAAAAAAAAADAABwAAAAAAAAAAAAAAAAAAAAADgAMAAAAAgAAAAAAAAAAAAABwAGAAAAAAAAAAAAAAAAAAAAAADAAQAAAAAAAAAAAAAAAAAAAAAAMMAwAAAAAAAAA=" }; // farm-island grass, 4px cells
-  const maskBits = (() => { const b = atob(MASK.bits), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; })();
+  /* Plots: the big south island (8 default spots) and the pasture island, but not under the house.
+     Must match FARM.AREA / PLOT_W / PLOT_H / HOUSE_BOX in the Worker (server.ts). */
+  const PW = 10.5, PH = 6.42;                                            // plot size, % of map width / height (768x886 map, 119:84 soil)
+  const AREA = { x0: 4, x1: 88, y0: 44, y1: 92 };                      // outer bounds, same as the server
+  const HOUSE_BOX = { x0: 21, x1: 40, y0: 40, y1: 56.5 };              // keep plots off the house
+  const LAND = [
+    [[33,75.5],[45,75],[60,76],[78,76.5],[85,79.5],[87,86],[80,91],[60,90.5],[40,91],[28,89.5],[25,84],[27,79]], // south island
+    [[8,50],[14,45.5],[30,44.5],[45,46.5],[55,50],[56,58],[48,64],[35,66],[18,66],[8,62],[5,56]],               // pasture island
+  ];
+  function inPoly(x, y, P) {
+    let c = false;
+    for (let i = 0, k = P.length - 1; i < P.length; k = i++) {
+      const [x1, y1] = P[i], [x2, y2] = P[k];
+      if ((y1 > y) !== (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) c = !c;
+    }
+    return c;
+  }
   function isGrass(xp, yp) {
-    // New map: allow planting on the central farm island grass (AREA). Mask kept for future fine-tuning.
-    if (xp >= AREA.x0 && xp <= AREA.x1 && yp >= AREA.y0 && yp <= AREA.y1) return true;
-    const cx = Math.floor((xp * 7.68 - MASK.x0) / MASK.cell), cy = Math.floor((yp * 8.86 - MASK.y0) / MASK.cell);
-    if (cx < 0 || cy < 0 || cx >= MASK.nx || cy >= MASK.ny) return false;
-    const i = cy * MASK.nx + cx; return !!(maskBits[i >> 3] & (1 << (i & 7)));
+    if (xp > HOUSE_BOX.x0 && xp < HOUSE_BOX.x1 && yp > HOUSE_BOX.y0 && yp < HOUSE_BOX.y1) return false;
+    return LAND.some((P) => inPoly(xp, yp, P));
   }
   function spotOk(x, y, self) {
     if (!(x >= AREA.x0 && x + PW <= AREA.x1 && y >= AREA.y0 && y + PH <= AREA.y1)) return false;
@@ -39,30 +48,31 @@
     if (bad / all > 0.15) return false;
     return !S.plots.some((p, k) => p.owned && k !== self && p.x != null && Math.abs(p.x - x) < PW + 0.8 && Math.abs(p.y - y) < PH + 0.4);
   }
+  const SPOTS = [[34, 77], [45.4, 77], [56.8, 77], [68.2, 77], [30.5, 83.9], [41.9, 83.9], [53.3, 83.9], [64.7, 83.9]]; // same as server
   function firstFree() {
+    for (const [x, y] of SPOTS) if (spotOk(x, y, -1)) return { x, y };
     for (let y = AREA.y0; y + PH <= AREA.y1; y += 0.5) for (let x = AREA.x0; x + PW <= AREA.x1; x += 0.5) if (spotOk(x, y, -1)) return { x, y };
     return null;
   }
   let edit = false, sel = -1, ghost = null, drag = null;
   /* Progressive unlock zones – house level required to open */
   const ZONES = [
-    { id: "windmill", name: "Windmill", x: 12, y: 28, unlock: 5,  icon: "🌀", desc: "Mill wheat into flour", reward: "Unlocks Wheat processing" },
-    { id: "coop",     name: "Coop Isle", x: 48, y: 24, unlock: 6,  icon: "🐔", desc: "Raise chickens for eggs", reward: "Chicken coop opens" },
-    { id: "ranch",    name: "Ranch", x: 82, y: 28, unlock: 8,  icon: "🐷", desc: "Raise pigs & cows", reward: "Animal ranch opens" },
-    { id: "mine",     name: "Mine", x: 10, y: 72, unlock: 12, icon: "⛏️", desc: "Dig for ore & gems", reward: "Mining tools unlocked" },
-    { id: "lighthouse", name: "Lighthouse", x: 88, y: 8, unlock: 15, icon: "🗼", desc: "Fish & sea trade", reward: "Fishing boat unlocked" },
-    { id: "jungle",   name: "Jungle", x: 22, y: 10, unlock: 20, icon: "🌴", desc: "Rare tropical crops", reward: "Exotic seeds unlocked" },
-    { id: "fishing",  name: "Fishing Isle", x: 55, y: 88, unlock: 10, icon: "🎣", desc: "Catch fish for the market", reward: "Fishing spot opens" },
+    { id: "windmill", name: "Windmill", x: 14, y: 42, unlock: 3,  icon: "🌀", desc: "Mill wheat into flour", reward: "Unlocks Wheat processing" },
+    { id: "coop",     name: "Coop Isle", x: 60, y: 38, unlock: 4,  icon: "🐔", desc: "Raise chickens for eggs", reward: "Chicken coop opens" },
+    { id: "ranch",    name: "Ranch", x: 85, y: 42, unlock: 5,  icon: "🐷", desc: "Raise pigs & cows", reward: "Animal ranch opens" },
+    { id: "fishing",  name: "Fishing Isle", x: 70, y: 93, unlock: 6, icon: "🎣", desc: "Catch fish for the market", reward: "Fishing spot opens" },
+    { id: "mine",     name: "Mine", x: 9, y: 82, unlock: 7, icon: "⛏️", desc: "Dig for ore & gems", reward: "Mining tools unlocked" },
+    { id: "lighthouse", name: "Lighthouse", x: 82, y: 17, unlock: 8, icon: "🗼", desc: "Fish & sea trade", reward: "Fishing boat unlocked" },
+    { id: "jungle",   name: "Jungle", x: 24, y: 22, unlock: 10, icon: "🌴", desc: "Rare tropical crops", reward: "Exotic seeds unlocked" },
   ];
-  /* Daily quests – tracked client-side, rewards claimed via server when possible */
+  /* Daily quests: progress is counted and paid by the server (S.quests). Keep in sync with FARM.QUESTS. */
   const QUEST_DEFS = [
     { id: "harvest3",  name: "Harvest 3 times",   target: 3,  icon: "🌽", reward: 15 },
     { id: "water5",    name: "Water crops 5 times", target: 5,  icon: "💧", reward: 10 },
     { id: "plant2",    name: "Plant 2 plots",      target: 2,  icon: "🌱", reward: 12 },
     { id: "sell10",    name: "Sell 10 corn",       target: 10, icon: "💰", reward: 20 },
   ];
-  let quests = null; // loaded from localStorage
-  const HOME_FOCUS = { x: 32, y: 48 };
+  const HOME_FOCUS = { x: 45, y: 68 };
 
   const css = `
   #if-root{position:fixed;inset:0;z-index:200;overflow:hidden;background:#27b7cf;user-select:none;-webkit-user-select:none}
@@ -137,7 +147,7 @@
   .if-name.green{background:linear-gradient(180deg,#43c96b,#1f8f45);color:#fff}
   .if-up{display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:50%;background:#1f8f45;color:#fff;border:.12em solid #fff;font-size:.9em}
   .if-badge{position:absolute;left:50%;top:-.4em;transform:translateX(-50%);width:1.8em;height:1.8em;font-size:1em;font-weight:900;animation:ifBob 1s ease-in-out infinite}
-  .if-shop{position:absolute;width:9%;height:7%;transform:translate(-50%,-50%);border:0;background:none;padding:0;border-radius:1em}
+  .if-shop{position:absolute;width:7%;height:6%;transform:translate(-50%,-50%);border:0;background:none;padding:0;border-radius:1em}
   .if-shop:active{background:rgba(255,255,255,.25)}
   .if-plot{position:absolute;width:${PW}%;aspect-ratio:119/84;border:0;background:none;padding:0}
   .if-plot>img.soil{position:absolute;inset:0;width:100%;height:100%}
@@ -240,16 +250,11 @@
     try {
       const d = await call("/api/farm/act", { a, ...extra });
       setState(d); haptic(a === "harvest" || a === "upgrade" ? "medium" : "light");
-      // Track daily quests
-      if (a === "harvest") trackQuest("harvest3");
-      if (a === "water") trackQuest("water5");
-      if (a === "plant") trackQuest("plant2");
-      if (a === "sell") trackQuest("sell10", extra.n || 1);
       // Rich feedback for key actions
       if (a === "harvest" && el) {
         burst(el, "🌽");
         pop(el, `+${d.gained || S.rules?.perHarvest || 1} corn`, "coin");
-        setTimeout(() => pop(el, `+${(d.gained || 1) * 2} XP`, "xp"), 180);
+        setTimeout(() => pop(el, `+${S.rules?.xpPerHarvest || 5} XP`, "xp"), 180);
       } else if (a === "water" && el) {
         pop(el, "💧", "water");
         burst(el, "💦");
@@ -261,8 +266,7 @@
       } else if (d.msg) toast(d.msg);
       draw();
     } catch (e) {
-      // Allow local-only bonus to fail quietly
-      if (a !== "bonus") { toast(e.message); try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {} }
+      toast(e.message); try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {}
     }
     busy = false;
   }
@@ -337,13 +341,13 @@
       else if (S.seeds > 0) tip = "👆 Tap an empty plot to plant";
       else tip = "🏪 Buy seeds at the Market";
     }
-    if (tip && !edit) h += `<div class="if-tip" style="left:32%;top:52%">${tip}</div>`;
+    if (tip && !edit) h += `<div class="if-tip" style="left:50%;top:71%">${tip}</div>`;
     return h;
   }
 
   function shell() {
     const root = $("#if-root");
-    root.innerHTML = `<div class="if-scroll" id="if-sc"><div class="if-map" id="if-map" style="width:${zoom * 100}%;--z:${zoom}"><img class="bg" src="${A}world-animated-base.webp${V}" alt="Island City"><div class="if-water"></div><canvas class="if-fx-canvas" id="if-fx" aria-hidden="true"></canvas><div class="if-sprites" aria-hidden="true"><img class="if-sprite palm" src="${A}sprite-palm-small.webp${V}" alt=""></div><div id="if-objs"></div></div></div>
+    root.innerHTML = `<div class="if-scroll" id="if-sc"><div class="if-map" id="if-map" style="width:${zoom * 100}%;--z:${zoom}"><img class="bg" src="${A}world-animated-base.webp${V}" alt="Island City"><div class="if-water"></div><canvas class="if-fx-canvas" id="if-fx" aria-hidden="true"></canvas><div id="if-objs"></div></div></div>
       <div class="if-top" id="if-hud"></div>
       <div class="if-bar"><button data-open="market"><i>🏪</i>Market</button><button data-house="1"><i>🏡</i>House</button><button data-open="quests"><i>📋</i>Quests</button><button data-edit="1" id="if-editbtn"><i>✏️</i>Build</button><button data-open="top"><i>🏆</i>Top</button></div>
       <div id="if-buildbar"></div>
@@ -359,8 +363,7 @@
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Clean water-focused effects only (no cartoon fish/coral that clash with the painted map)
     const glints = Array.from({length:48}, (_,i)=>({x:((i*97+31)%768),y:((i*173+83)%886),r:1+(i%3)*.55,phase:i*.91}));
-    const bubbles = Array.from({length:22},(_,i)=>({x:20+(i*71)%720,y:1100+(i*53)%260,r:1+(i%3)*.6,phase:i*1.6}));
-    let dpr=1;
+        let dpr=1;
     const resize=()=>{const r=map.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr*r.width/768,0,0,dpr*r.height/886,0,0);};
     resize(); if (window.ResizeObserver) {fxObserver=new ResizeObserver(resize);fxObserver.observe(map);}
     const t0=performance.now();
@@ -369,13 +372,11 @@
       // Sparkling sea highlights (clean water shimmer).
       glints.forEach(g=>{ctx.globalAlpha=.09+.22*(.5+.5*Math.sin(t*1.35+g.phase));ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(g.x+Math.sin(t*.22+g.phase)*2,g.y,g.r*2.3,g.r*.5,0,0,Math.PI*2);ctx.fill();});
       // Flowing waterfall highlights.
-      for(let i=0;i<16;i++){const y=118+((t*48+i*14)%175);const x=(y<215?240:258)+Math.sin(i*2.1+t*1.3)*5;if(y>208&&y<268)continue;ctx.globalAlpha=.16+.22*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+11);ctx.stroke();}
+      for(let i=0;i<16;i++){const y=92+((t*48+i*14)%185);const x=(y<215?220:232)+Math.sin(i*2.1+t*1.3)*4;if(y>212&&y<232)continue;ctx.globalAlpha=.16+.22*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+11);ctx.stroke();}
       // Soft rotating lighthouse beam.
-      ctx.save();ctx.translate(680,35);ctx.rotate(t*.48);ctx.globalAlpha=.18;const beam=ctx.createLinearGradient(0,0,160,0);beam.addColorStop(0,"rgba(255,248,200,.55)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(160,-26);ctx.lineTo(160,26);ctx.closePath();ctx.fill();ctx.restore();
+      ctx.save();ctx.translate(630,27);ctx.rotate(t*.48);ctx.globalAlpha=.18;const beam=ctx.createLinearGradient(0,0,160,0);beam.addColorStop(0,"rgba(255,248,200,.55)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(160,-26);ctx.lineTo(160,26);ctx.closePath();ctx.fill();ctx.restore();
       // Gentle water ripples around islands and harbor.
-      [[520,260],[330,720],[300,420],[470,450],[80,900],[700,1050],[400,1100]].forEach((p,i)=>{const q=(t*17+i*19)%50;ctx.globalAlpha=.15*(1-q/50);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.32,2+q*.1,0,0,Math.PI*2);ctx.stroke();});
-      // Soft rising bubbles only (natural water feel).
-      bubbles.forEach(b=>{const y=1365-((b.y-1100+t*14+b.phase*4)%280);ctx.globalAlpha=.18+.18*(.5+.5*Math.sin(t*1.8+b.phase));ctx.strokeStyle="#eaffff";ctx.lineWidth=.7;ctx.beginPath();ctx.arc(b.x+Math.sin(t+b.phase)*2.5,y,b.r,0,Math.PI*2);ctx.stroke();});
+      [[570,240],[525,150],[30,465],[75,825],[255,330],[300,285],[435,60]].forEach((p,i)=>{const q=(t*17+i*19)%50;ctx.globalAlpha=.15*(1-q/50);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.32,2+q*.1,0,0,Math.PI*2);ctx.stroke();});
       ctx.globalAlpha=1;if(!reduce)fxFrame=requestAnimationFrame(frame);
     };
     if(reduce){frame(performance.now());}else fxFrame=requestAnimationFrame(frame);
@@ -505,41 +506,15 @@
   function openModal(m) { modal = m; haptic(); draw(); }
 
   /* ---------- Quests & Zones ---------- */
-  function loadQuests() {
-    try {
-      const key = "island_quests_" + (S?.id || "guest");
-      const day = new Date().toISOString().slice(0, 10);
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const q = JSON.parse(raw);
-        if (q.day === day) { quests = q; return; }
-      }
-      quests = { day, progress: {}, claimed: {} };
-      QUEST_DEFS.forEach((d) => { quests.progress[d.id] = 0; });
-      localStorage.setItem(key, JSON.stringify(quests));
-    } catch { quests = { day: "", progress: {}, claimed: {} }; }
+  function questOf(id) {
+    const q = S.quests || {};
+    return { prog: (q.progress || {})[id] || 0, claimed: (q.claimed || []).includes(id) };
   }
-  function saveQuests() {
-    try { localStorage.setItem("island_quests_" + (S?.id || "guest"), JSON.stringify(quests)); } catch {}
-  }
-  function trackQuest(id, amount = 1) {
-    if (!quests) loadQuests();
-    if (quests.claimed[id]) return;
-    quests.progress[id] = (quests.progress[id] || 0) + amount;
-    saveQuests();
-  }
-  function claimQuest(id) {
-    if (!quests || quests.claimed[id]) return;
-    const def = QUEST_DEFS.find((d) => d.id === id);
-    if (!def || (quests.progress[id] || 0) < def.target) return;
-    quests.claimed[id] = true;
-    saveQuests();
-    // Optimistic coin grant (server may ignore unknown action)
-    act("bonus", { n: def.reward }).catch(() => {
-      toast(`+${def.reward} coins (claim saved locally)`);
-    });
-    toast(`Quest complete! +${def.reward} coins`);
-    draw();
+  function claimQuest(id, el) {
+    const def = QUEST_DEFS.find((d) => d.id === id); if (!def) return;
+    const q = questOf(id);
+    if (q.claimed || q.prog < def.target) return;
+    act("claimQuest", { to: id }, el);
   }
   function zoneModal(id) {
     const z = ZONES.find((x) => x.id === id);
@@ -585,11 +560,11 @@
       <div class="if-row"><div class="ic">${z.icon}</div><div class="t"><b>${z.desc}</b><small>More content coming in the next update</small></div></div>`);
   }
   function questModal() {
-    if (!quests) loadQuests();
     const rows = QUEST_DEFS.map((d) => {
-      const prog = Math.min(d.target, quests.progress[d.id] || 0);
+      const q = questOf(d.id);
+      const prog = Math.min(d.target, q.prog);
       const done = prog >= d.target;
-      const claimed = !!quests.claimed[d.id];
+      const claimed = q.claimed;
       const pct = Math.round(prog / d.target * 100);
       return `<div class="if-quest ${claimed ? "done" : ""}">
         <div class="ic">${d.icon}</div>
@@ -600,7 +575,7 @@
           `<button class="if-btn" disabled>${prog}/${d.target}</button>`}
       </div>`;
     }).join("");
-    return panel("📋 Daily Quests", rows + `<div style="text-align:center;opacity:.7;font-size:12px;margin-top:8px">Resets every day at midnight</div>`);
+    return panel("📋 Daily Quests", rows + `<div style="text-align:center;opacity:.7;font-size:12px;margin-top:8px">Resets every day at 06:30 (00:00 UTC)</div>`);
   }
 
   /* ---------- input ---------- */
@@ -621,7 +596,7 @@
     }
     if (d.open) return openModal(d.open);
     if (d.zone) return openModal("zone:" + d.zone);
-    if (d.claim) return claimQuest(d.claim);
+    if (d.claim) return claimQuest(d.claim, t);
     if (d.home) { modal = ""; draw(); return focusHome(); }
     if (d.locked) return toast(`🔒 ${d.locked} opens in a future update`);
     if (d.water !== undefined) { e.stopPropagation(); return act("water", { i: Number(d.water) }, t); }
@@ -718,13 +693,12 @@
     await Promise.all([...pics, data, new Promise((r) => setTimeout(r, 900))]);
     if (!$("#if-root")) return;
     if (err) { const t = $("#if-pt"); if (t) t.textContent = err; return; }
-    loadQuests();
     shell();
     checkDailyReward();
   }
   function checkDailyReward() {
     try {
-      const key = "island_daily_" + (S?.id || "guest");
+      const key = "island_daily_" + (window.CityAuth?.user()?.id || "guest");
       const today = new Date().toISOString().slice(0, 10);
       const last = localStorage.getItem(key);
       if (last === today) return;
@@ -733,11 +707,6 @@
       setTimeout(() => {
         if (!$("#if-root") || !S) return;
         toast("🌅 Daily visit! Come back tomorrow for more rewards");
-        // Small client-side seed gift if they have very few
-        if (S.seeds < 3) {
-          // Visual only – real gift needs server support
-          toast("🌱 Free seeds are waiting at the Market");
-        }
       }, 1200);
     } catch {}
   }
