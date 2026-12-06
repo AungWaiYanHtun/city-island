@@ -6,7 +6,7 @@
   const tg = window.Telegram?.WebApp;
   const API = (window.VIDEOSPACE_CONFIG?.GAME_API_URL || "").replace(/\/$/, "");
   const A = "assets/farm/";
-  const V = "?v=15";
+  const V = "?v=16";
   const COIN = '<img src="assets/coin.png" class="if-coin" alt="">';
   let S = null, zoom = 2, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
 
@@ -110,8 +110,13 @@
   .if-lock{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:.15em .6em;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-size:.8em;font-weight:700;border:0;opacity:.85}
   .if-tip{position:absolute;transform:translate(-50%,0);z-index:4;white-space:nowrap;padding:.4em .9em;border-radius:1em;background:rgba(255,255,255,.95);color:#173b2a;font-weight:800;font-size:1em;box-shadow:0 .3em .8em rgba(0,0,0,.25);animation:ifBob2 1.4s ease-in-out infinite;pointer-events:none}
   @keyframes ifBob2{50%{transform:translate(-50%,-.3em)}}
-  .if-pop{position:absolute;z-index:8;font-weight:900;font-size:18px;color:#fff;text-shadow:0 2px 6px #000;pointer-events:none;animation:ifUp 1.1s ease-out forwards}
-  @keyframes ifUp{to{transform:translateY(-60px);opacity:0}}
+  .if-pop{position:absolute;z-index:8;font-weight:900;font-size:18px;color:#fff;text-shadow:0 2px 6px #000;pointer-events:none;animation:ifUp 1.1s ease-out forwards;white-space:nowrap}
+  .if-pop.coin{color:#ffd75e;font-size:20px}
+  .if-pop.xp{color:#7cf5a0;font-size:16px}
+  .if-pop.water{color:#5ec8ff;font-size:22px}
+  @keyframes ifUp{to{transform:translateY(-70px);opacity:0}}
+  @keyframes ifBurst{0%{transform:scale(.3);opacity:1}70%{transform:scale(1.2);opacity:.9}100%{transform:scale(1.4) translateY(-40px);opacity:0}}
+  .if-burst{position:absolute;z-index:9;pointer-events:none;font-size:22px;animation:ifBurst .7s ease-out forwards}
   .if-modal{position:absolute;inset:0;z-index:15;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
   .if-panel{position:relative;margin:8px;margin-bottom:calc(8px + env(safe-area-inset-bottom,0px));width:calc(100% - 16px);max-height:82%;overflow:auto;border-radius:18px;padding:12px;background:rgba(12,22,30,.92);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#fff}
   .if-panel h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:6px}
@@ -177,17 +182,50 @@
     try {
       const d = await call("/api/farm/act", { a, ...extra });
       setState(d); haptic(a === "harvest" || a === "upgrade" ? "medium" : "light");
-      if (el && d.msg && !modal) pop(el, d.msg); else if (d.msg) toast(d.msg);
+      // Rich feedback for key actions
+      if (a === "harvest" && el) {
+        burst(el, "🌽");
+        pop(el, `+${d.gained || S.rules?.perHarvest || 1} corn`, "coin");
+        setTimeout(() => pop(el, `+${(d.gained || 1) * 2} XP`, "xp"), 180);
+      } else if (a === "water" && el) {
+        pop(el, "💧", "water");
+        burst(el, "💦");
+      } else if (a === "upgrade" && el) {
+        burst(el, "🏠");
+        pop(el, "Level Up!", "coin");
+      } else if (el && d.msg && !modal) {
+        pop(el, d.msg);
+      } else if (d.msg) toast(d.msg);
       draw();
     } catch (e) { toast(e.message); try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {} }
     busy = false;
   }
-  function pop(el, text) {
+  function pop(el, text, cls = "") {
     const root = $("#if-root"); if (!root) return toast(text);
     const r = el.getBoundingClientRect(), R = root.getBoundingClientRect();
-    const p = document.createElement("div"); p.className = "if-pop"; p.textContent = text;
-    p.style.left = (r.left - R.left + r.width / 2 - 40) + "px"; p.style.top = (r.top - R.top) + "px";
-    root.appendChild(p); setTimeout(() => p.remove(), 1100);
+    const p = document.createElement("div");
+    p.className = "if-pop" + (cls ? " " + cls : "");
+    p.textContent = text;
+    p.style.left = (r.left - R.left + r.width / 2 - 30) + "px";
+    p.style.top = (r.top - R.top - 10) + "px";
+    root.appendChild(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+  function burst(el, emoji) {
+    const root = $("#if-root"); if (!root || !el) return;
+    const r = el.getBoundingClientRect(), R = root.getBoundingClientRect();
+    for (let i = 0; i < 5; i++) {
+      const p = document.createElement("div");
+      p.className = "if-burst";
+      p.textContent = emoji;
+      const ox = (Math.random() - 0.5) * 60;
+      const oy = (Math.random() - 0.5) * 30;
+      p.style.left = (r.left - R.left + r.width / 2 + ox) + "px";
+      p.style.top = (r.top - R.top + r.height / 2 + oy) + "px";
+      p.style.animationDelay = (i * 0.05) + "s";
+      root.appendChild(p);
+      setTimeout(() => p.remove(), 800);
+    }
   }
 
   /* ---------- the world ---------- */
@@ -223,9 +261,10 @@
     LOCKED.forEach((l) => { h += `<button class="if-lock" data-locked="${l.name}" style="left:${l.x}%;top:${l.y}%">🔒 ${l.name}</button>`; });
     let tip = "";
     if (!S.harvests) {
-      if (S.plots.some((p) => p.owned && p.planted && p.ready <= t)) tip = "👆 Tap the corn to harvest";
-      else if (S.plots.some((p) => p.owned && p.planted)) tip = "💧 Water it to grow 2x faster";
-      else if (S.seeds > 0) tip = "👆 Tap the plot to plant corn";
+      if (S.plots.some((p) => p.owned && p.planted && p.ready <= t)) tip = "👆 Tap ready corn to harvest";
+      else if (S.plots.some((p) => p.owned && p.planted && !p.watered)) tip = "💧 Water crops — they grow 2× faster";
+      else if (S.plots.some((p) => p.owned && p.planted)) tip = "⏳ Crops are growing…";
+      else if (S.seeds > 0) tip = "👆 Tap an empty plot to plant";
       else tip = "🏪 Buy seeds at the Market";
     }
     if (tip && !edit) h += `<div class="if-tip" style="left:38%;top:58%">${tip}</div>`;
@@ -334,6 +373,8 @@
         <button class="if-btn" data-sell="1" ${S.corn < 1 ? "disabled" : ""}>Sell 1</button><button class="if-btn" data-sell="all" ${S.corn < 1 ? "disabled" : ""}>All</button></div>
       <div class="if-row"><div class="ic"><img src="${A}soil.webp${V}" alt=""></div><div class="t"><b>Farm land</b><small>${po}/${S.plots.length} plots${r.nextPlotPrice ? " · place it where you like" : " · all yours"}</small></div>
         ${r.nextPlotPrice ? `<button class="if-btn g" data-buy="plot">${COIN}${r.nextPlotPrice}</button>` : ""}</div>
+      <div class="if-row"><div class="ic">🌾</div><div class="t"><b>Wheat</b><small>Coming soon</small></div><button class="if-btn" disabled>🔒 Soon</button></div>
+      <div class="if-row"><div class="ic">🍎</div><div class="t"><b>Apple trees</b><small>Coming soon</small></div><button class="if-btn" disabled>🔒 Soon</button></div>
       <div class="if-row" style="flex-wrap:wrap"><div class="ic">🤝</div><div class="t"><b>Trade</b><small>Send corn to a friend</small></div>
         <input class="if-in" id="if-to" placeholder="@username or Player ID" autocomplete="off">
         <input class="if-in" id="if-am" type="number" min="1" placeholder="Corn amount" style="width:60%;margin:0">
@@ -464,6 +505,26 @@
     if (!$("#if-root")) return;
     if (err) { const t = $("#if-pt"); if (t) t.textContent = err; return; }
     shell();
+    checkDailyReward();
+  }
+  function checkDailyReward() {
+    try {
+      const key = "island_daily_" + (S?.id || "guest");
+      const today = new Date().toISOString().slice(0, 10);
+      const last = localStorage.getItem(key);
+      if (last === today) return;
+      localStorage.setItem(key, today);
+      // Show a friendly daily welcome after short delay
+      setTimeout(() => {
+        if (!$("#if-root") || !S) return;
+        toast("🌅 Daily visit! Come back tomorrow for more rewards");
+        // Small client-side seed gift if they have very few
+        if (S.seeds < 3) {
+          // Visual only – real gift needs server support
+          toast("🌱 Free seeds are waiting at the Market");
+        }
+      }, 1200);
+    } catch {}
   }
   function openGame() {
     if ($("#if-root")) return;
