@@ -6,7 +6,7 @@
   const tg = window.Telegram?.WebApp;
   const API = (window.VIDEOSPACE_CONFIG?.GAME_API_URL || "").replace(/\/$/, "");
   const A = "assets/farm/";
-  const V = "?v=21";
+  const V = "?v=22";
   const COIN = '<img src="assets/coin.png" class="if-coin" alt="">';
   let S = null, zoom = 1.6, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
 
