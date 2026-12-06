@@ -6,7 +6,7 @@
   const tg = window.Telegram?.WebApp;
   const API = (window.VIDEOSPACE_CONFIG?.GAME_API_URL || "").replace(/\/$/, "");
   const A = "assets/farm/";
-  const V = "?v=11";
+  const V = "?v=12";
   const COIN = '<img src="assets/coin.png" class="if-coin" alt="">';
   let S = null, zoom = 2, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
 
@@ -76,9 +76,9 @@
   .if-sprite.windmill{left:7.8125%;top:26.163%;width:14.584%;animation:ifWindmill 22s linear infinite}
   .if-sprite.boat-upper{left:56.641%;top:16.715%;width:9.766%;animation:ifBoatA 4.8s ease-in-out infinite}
   .if-sprite.boat-middle{left:58.594%;top:35.610%;width:9.115%;animation:ifBoatB 5.6s ease-in-out infinite}
-  .if-sprite.pigs{left:83.333%;top:33.794%;width:11.068%;animation:ifAnimal 2.7s ease-in-out infinite}
-  .if-sprite.cows{left:75.260%;top:28.706%;width:10.026%;animation:ifAnimal 3.4s ease-in-out infinite reverse}
-  .if-sprite.palm{left:21.354%;top:69.622%;width:8.724%;animation:ifPalm 4.2s ease-in-out infinite}
+  .if-sprite.pigs{left:79.8%;top:29.2%;width:11.8%;animation:ifAnimal 2.7s ease-in-out infinite}
+  .if-sprite.cows{left:22.0%;top:36.0%;width:12.5%;animation:ifAnimal 3.4s ease-in-out infinite reverse}
+  .if-sprite.palm{left:17.5%;top:68.0%;width:9.2%;animation:ifPalm 4.2s ease-in-out infinite}
   @keyframes ifWindmill{to{transform:rotate(360deg)}}
   @keyframes ifBoatA{0%,100%{transform:translate(0,0) rotate(-1deg)}50%{transform:translate(1.1%, -2.5%) rotate(1.5deg)}}
   @keyframes ifBoatB{0%,100%{transform:translate(0,0) rotate(1deg)}50%{transform:translate(-1.2%, -2%) rotate(-1.2deg)}}
@@ -257,22 +257,49 @@
     if (fxFrame) cancelAnimationFrame(fxFrame); if (fxObserver) fxObserver.disconnect();
     const ctx = canvas.getContext("2d", { alpha: true });
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const glints = Array.from({length:34}, (_,i)=>({x:((i*97+31)%768),y:((i*173+83)%1376),r:1+(i%3)*.55,phase:i*.91}));
-    let scale=1, dpr=1, w=0, h=0;
-    const resize=()=>{const r=map.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(2,window.devicePixelRatio||1);scale=w/768;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);};
+    const glints = Array.from({length:42}, (_,i)=>({x:((i*97+31)%768),y:((i*173+83)%1376),r:1+(i%3)*.55,phase:i*.91}));
+    const fish = Array.from({length:18},(_,i)=>({
+      x:35+(i*113)%700, y:1110+(i*47)%250, speed:(i%2?1:-1)*(.45+(i%5)*.12),
+      size:3.2+(i%4)*1.25, phase:i*.83, hue:[28,42,185,195,315][i%5]
+    }));
+    const bubbles = Array.from({length:24},(_,i)=>({x:18+(i*67)%730,y:1080+(i*59)%280,r:1+(i%3),phase:i*1.7}));
+    const leafClusters = [[55,100],[112,145],[170,95],[208,180],[90,455],[185,495],[310,470],[420,520],[690,410],[735,465],[205,930],[665,950]];
+    const leaves = Array.from({length:36},(_,i)=>{const c=leafClusters[i%leafClusters.length];return{x:c[0]+((i*17)%34)-17,y:c[1]+((i*11)%26)-13,phase:i*1.23,r:1.1+(i%3)*.45};});
+    let dpr=1;
+    const resize=()=>{const r=map.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr*r.width/768,0,0,dpr*r.height/1376,0,0);};
     resize(); if (window.ResizeObserver) {fxObserver=new ResizeObserver(resize);fxObserver.observe(map);}
     const t0=performance.now();
+    const drawFish=(f,t)=>{
+      const travel=((f.x+f.speed*t*13)%790+790)%790;
+      const x=f.speed>0?travel:768-travel, y=f.y+Math.sin(t*1.8+f.phase)*5;
+      ctx.save();ctx.translate(x,y);if(f.speed<0)ctx.scale(-1,1);
+      ctx.globalAlpha=.82;ctx.fillStyle=`hsl(${f.hue} 85% 58%)`;
+      ctx.beginPath();ctx.ellipse(0,0,f.size*1.45,f.size*.78,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.moveTo(-f.size*1.1,0);ctx.lineTo(-f.size*2.05,-f.size*.72*Math.sin(t*5+f.phase));ctx.lineTo(-f.size*2.05,f.size*.72*Math.sin(t*5+f.phase));ctx.closePath();ctx.fill();
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(f.size*.72,-f.size*.15,Math.max(.8,f.size*.16),0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#173b4b";ctx.beginPath();ctx.arc(f.size*.76,-f.size*.15,Math.max(.45,f.size*.08),0,Math.PI*2);ctx.fill();ctx.restore();
+    };
     const frame=(now)=>{
-      if (!canvas.isConnected) return; ctx.clearRect(0,0,768,1376); const t=(now-t0)/1000;
-      // Gentle moving glints only over the existing sea; no new scenery or creatures.
-      glints.forEach(g=>{const a=.12+.28*(.5+.5*Math.sin(t*1.35+g.phase));ctx.globalAlpha=a;ctx.fillStyle="#ffffff";ctx.beginPath();ctx.ellipse(g.x+Math.sin(t*.22+g.phase)*2,g.y,g.r*2.4,g.r*.55,0,0,Math.PI*2);ctx.fill();});
-      // Existing waterfall: fine white flow highlights travel down the painted water.
-      for(let i=0;i<15;i++){const y=204+((t*48+i*13)%132);const x=185+Math.sin(i*2.1+t*1.4)*5;ctx.globalAlpha=.18+.25*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+10);ctx.stroke();}
-      // Subtle animated lighthouse glow, aligned to the lighthouse already in the map.
-      ctx.save();ctx.translate(621,103);ctx.rotate(t*.42);ctx.globalAlpha=.12;const beam=ctx.createLinearGradient(0,0,145,0);beam.addColorStop(0,"rgba(255,246,190,.45)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(150,-24);ctx.lineTo(150,24);ctx.closePath();ctx.fill();ctx.restore();
-      // Soft moving water rings around the existing harbor and small-island shore.
-      [[565,760],[704,825],[430,560],[370,1180],[92,900]].forEach((p,i)=>{const q=(t*19+i*17)%54;ctx.globalAlpha=.16*(1-q/54);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.34,2+q*.11,0,0,Math.PI*2);ctx.stroke();});
-      ctx.globalAlpha=1; if(!reduce) fxFrame=requestAnimationFrame(frame);
+      if (!canvas.isConnected) return;ctx.clearRect(0,0,768,1376);const t=(now-t0)/1000;
+      // Sparkling sea highlights.
+      glints.forEach(g=>{ctx.globalAlpha=.10+.25*(.5+.5*Math.sin(t*1.35+g.phase));ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(g.x+Math.sin(t*.22+g.phase)*2,g.y,g.r*2.4,g.r*.55,0,0,Math.PI*2);ctx.fill();});
+      // Flowing waterfall highlights near the jungle island.
+      for(let i=0;i<18;i++){const y=188+((t*52+i*13)%138);const x=197+Math.sin(i*2.1+t*1.4)*6;ctx.globalAlpha=.18+.24*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+11);ctx.stroke();}
+      // Rotating lighthouse beam.
+      ctx.save();ctx.translate(645,91);ctx.rotate(t*.42);ctx.globalAlpha=.15;const beam=ctx.createLinearGradient(0,0,150,0);beam.addColorStop(0,"rgba(255,246,190,.5)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(150,-24);ctx.lineTo(150,24);ctx.closePath();ctx.fill();ctx.restore();
+      // Small moving ripples around the harbor and islands.
+      [[565,760],[704,825],[430,560],[370,1180],[92,900],[625,1210]].forEach((p,i)=>{const q=(t*19+i*17)%54;ctx.globalAlpha=.17*(1-q/54);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.34,2+q*.11,0,0,Math.PI*2);ctx.stroke();});
+      // Small leaf flutter around the jungle, orchard and palm-tree groups.
+      leaves.forEach(l=>{const x=l.x+Math.sin(t*.9+l.phase)*3.5,y=l.y+Math.cos(t*1.1+l.phase)*2.2;ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*1.4+l.phase)*.7);ctx.globalAlpha=.22+.18*(.5+.5*Math.sin(t+l.phase));ctx.fillStyle="#8bdc55";ctx.beginPath();ctx.ellipse(0,0,l.r*1.8,l.r*.75,.2,0,Math.PI*2);ctx.fill();ctx.restore();});
+      // Schools of colorful fish move through the lower reef water; bubbles rise continuously.
+      fish.forEach(f=>drawFish(f,t));
+      bubbles.forEach(b=>{const y=1370-((b.y-1080+t*17+b.phase*5)%300);ctx.globalAlpha=.22+.22*(.5+.5*Math.sin(t*2+b.phase));ctx.strokeStyle="#eaffff";ctx.lineWidth=.8;ctx.beginPath();ctx.arc(b.x+Math.sin(t+b.phase)*3,y,b.r,0,Math.PI*2);ctx.stroke();});
+      // Fine, gently swaying highlights on selected coral branches add depth to the reef.
+      [[62,1325,18],[155,1288,22],[615,1310,24],[720,1265,19],[350,1350,17]].forEach((c,i)=>{
+        ctx.save();ctx.translate(c[0],c[1]);ctx.rotate(Math.sin(t*1.1+i)*.045);ctx.globalAlpha=.34;ctx.strokeStyle=["#ff9acb","#9b8bff","#ffb16d","#61d6bd","#d28be8"][i];ctx.lineWidth=3;ctx.lineCap="round";
+        ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(0,-c[2]);ctx.moveTo(0,-4);ctx.lineTo(-7,-13);ctx.lineTo(-8,-20);ctx.moveTo(0,-8);ctx.lineTo(8,-16);ctx.lineTo(9,-24);ctx.stroke();ctx.restore();
+      });
+      ctx.globalAlpha=1;if(!reduce)fxFrame=requestAnimationFrame(frame);
     };
     if(reduce){frame(performance.now());}else fxFrame=requestAnimationFrame(frame);
   }
