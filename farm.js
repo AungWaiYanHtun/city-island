@@ -6,9 +6,9 @@
   const tg = window.Telegram?.WebApp;
   const API = (window.VIDEOSPACE_CONFIG?.GAME_API_URL || "").replace(/\/$/, "");
   const A = "assets/farm/";
-  const V = "?v=20";
+  const V = "?v=21";
   const COIN = '<img src="assets/coin.png" class="if-coin" alt="">';
-  let S = null, zoom = 2, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
+  let S = null, zoom = 1.6, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
 
   /* World layout, in percent of the map image (768x886). 
      Central farm island is the main house + plot zone (Lv1–10 house grows here). */
@@ -76,15 +76,25 @@
   .if-top{position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:6;display:flex;gap:6px;align-items:center}
   .if-chip{display:flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;background:rgba(10,20,30,.62);backdrop-filter:blur(6px);color:#fff;font-weight:800;font-size:13px;border:1px solid rgba(255,255,255,.15)}
   .if-x{margin-left:auto;width:36px;height:36px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(10,20,30,.62);color:#fff;font-size:18px;font-weight:800}
-  .if-bar{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;gap:6px;padding:6px;border-radius:18px;background:rgba(10,20,30,.62);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14)}
-  .if-bar button{flex:1;border:0;border-radius:13px;background:none;color:#dfe9ef;font-size:11px;font-weight:700;padding:5px 0;display:flex;flex-direction:column;align-items:center;gap:1px}
-  .if-bar button i{font-style:normal;font-size:20px;line-height:1.1}
-  .if-zoom{position:absolute;right:8px;top:calc(56px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;gap:6px}
-  .if-zoom button{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(10,20,30,.62);color:#fff;font-size:20px;font-weight:800}
-  .if-scroll{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y}
+  /* CoC-style: side toolbar (works portrait + landscape) */
+  .if-bar{
+    position:absolute;right:calc(6px + env(safe-area-inset-right,0px));
+    top:50%;transform:translateY(-50%);
+    z-index:6;display:flex;flex-direction:column;gap:4px;
+    width:58px;padding:8px 4px;border-radius:18px;
+    background:rgba(10,20,30,.72);backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.14);max-height:80vh;overflow-y:auto
+  }
+  .if-bar button{flex:none;width:100%;border:0;border-radius:13px;background:none;color:#dfe9ef;font-size:9px;font-weight:700;padding:7px 0;display:flex;flex-direction:column;align-items:center;gap:1px}
+  .if-bar button i{font-style:normal;font-size:18px;line-height:1.1}
+  @media (orientation: portrait) {
+    .if-bar{right:calc(6px + env(safe-area-inset-right,0px))}
+  }
+  .if-zoom{display:none!important} /* CoC-style: pinch only, no +/- buttons */
+  .if-scroll{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior:contain}
   .if-scroll::-webkit-scrollbar{display:none}
-  .if-map{position:relative;margin:0 auto;font-size:calc(var(--z,2) * 5.5px)}
-  .if-map>img.bg{display:block;width:100%;height:auto;image-rendering:auto;-webkit-user-drag:none}
+  .if-map{position:relative;margin:0 auto;font-size:calc(var(--z,1.6) * 5.5px);transform-origin:0 0}
+  .if-map>img.bg{display:block;width:100%;height:auto;image-rendering:auto;-webkit-user-drag:none;pointer-events:none}
   .if-water{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.08) 50%,transparent 60%);background-size:280% 280%;animation:ifShine 6s linear infinite;mix-blend-mode:screen}
   .if-fx-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;mix-blend-mode:screen}
   .if-sprites{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
@@ -335,7 +345,6 @@
     const root = $("#if-root");
     root.innerHTML = `<div class="if-scroll" id="if-sc"><div class="if-map" id="if-map" style="width:${zoom * 100}%;--z:${zoom}"><img class="bg" src="${A}world-animated-base.webp${V}" alt="Island City"><div class="if-water"></div><canvas class="if-fx-canvas" id="if-fx" aria-hidden="true"></canvas><div class="if-sprites" aria-hidden="true"><img class="if-sprite palm" src="${A}sprite-palm-small.webp${V}" alt=""></div><div id="if-objs"></div></div></div>
       <div class="if-top" id="if-hud"></div>
-      <div class="if-zoom"><button data-z="1">+</button><button data-z="-1">−</button></div>
       <div class="if-bar"><button data-open="market"><i>🏪</i>Market</button><button data-house="1"><i>🏡</i>House</button><button data-open="quests"><i>📋</i>Quests</button><button data-edit="1" id="if-editbtn"><i>✏️</i>Build</button><button data-open="top"><i>🏆</i>Top</button></div>
       <div id="if-buildbar"></div>
       <div id="if-modal"></div>`;
@@ -418,11 +427,35 @@
   }
   function onMove(e) { if (drag) { e.preventDefault(); moveGhost(e.clientX, e.clientY, drag); } }
   function onUp() { if (drag) { drag = null; haptic(); } }
-  function zoomTo(z) {
+  function zoomTo(z, focusX, focusY) {
+    /* CoC-style camera: zoom around a point (pinch midpoint or screen center) */
     const sc = $("#if-sc"), m = $("#if-map"); if (!sc || !m) return;
-    const cx = (sc.scrollLeft + sc.clientWidth / 2) / m.offsetWidth, cy = (sc.scrollTop + sc.clientHeight / 2) / m.offsetHeight;
-    m.style.width = z * 100 + "%"; m.style.setProperty("--z", z);
-    sc.scrollLeft = cx * m.offsetWidth - sc.clientWidth / 2; sc.scrollTop = cy * m.offsetHeight - sc.clientHeight / 2;
+    z = Math.max(0.9, Math.min(4.5, z));
+    const prevW = m.offsetWidth || 1, prevH = m.offsetHeight || 1;
+    let cx, cy;
+    if (focusX != null && focusY != null) {
+      const r = sc.getBoundingClientRect();
+      cx = (sc.scrollLeft + (focusX - r.left)) / prevW;
+      cy = (sc.scrollTop + (focusY - r.top)) / prevH;
+    } else {
+      cx = (sc.scrollLeft + sc.clientWidth / 2) / prevW;
+      cy = (sc.scrollTop + sc.clientHeight / 2) / prevH;
+    }
+    zoom = z;
+    m.style.width = z * 100 + "%";
+    m.style.setProperty("--z", z);
+    // after layout
+    requestAnimationFrame(() => {
+      const nw = m.offsetWidth, nh = m.offsetHeight;
+      if (focusX != null && focusY != null) {
+        const r = sc.getBoundingClientRect();
+        sc.scrollLeft = cx * nw - (focusX - r.left);
+        sc.scrollTop = cy * nh - (focusY - r.top);
+      } else {
+        sc.scrollLeft = cx * nw - sc.clientWidth / 2;
+        sc.scrollTop = cy * nh - sc.clientHeight / 2;
+      }
+    });
   }
 
   /* ---------- popups ---------- */
@@ -591,7 +624,6 @@
     if (d.claim) return claimQuest(d.claim);
     if (d.home) { modal = ""; draw(); return focusHome(); }
     if (d.locked) return toast(`🔒 ${d.locked} opens in a future update`);
-    if (d.z) { zoom = Math.max(1, Math.min(3.5, zoom + Number(d.z) * 0.5)); return zoomTo(zoom); }
     if (d.water !== undefined) { e.stopPropagation(); return act("water", { i: Number(d.water) }, t); }
     if (d.plot !== undefined && edit) { sel = Number(d.plot); ghost = { x: S.plots[sel].x, y: S.plots[sel].y }; haptic(); return draw(); }
     if (d.plot !== undefined) {
@@ -626,16 +658,31 @@
     if (tg?.showConfirm) { try { return tg.showConfirm(text, (y) => y && ok()); } catch {} }
     if (confirm(text)) ok();
   }
+  /* CoC-style camera: pinch to zoom (0.9x – 4.5x), drag to pan */
   let pinch = null;
   function onTouch(e) {
     if (modal) return;
     if (e.type === "touchstart" && e.touches.length === 2) {
-      pinch = { d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), z: zoom };
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinch = {
+        d: Math.hypot(dx, dy) || 1,
+        z: zoom,
+        mx: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        my: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+      };
     } else if (e.type === "touchmove" && pinch && e.touches.length === 2) {
       e.preventDefault();
-      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      zoom = Math.max(1, Math.min(3.5, pinch.z * d / pinch.d)); zoomTo(zoom);
-    } else if (e.type === "touchend") pinch = null;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const d = Math.hypot(dx, dy) || 1;
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const nz = Math.max(0.9, Math.min(4.5, pinch.z * d / pinch.d));
+      zoomTo(nz, mx, my);
+    } else if (e.type === "touchend" || e.type === "touchcancel") {
+      if (e.touches.length < 2) pinch = null;
+    }
   }
 
   function tick() {
@@ -705,7 +752,7 @@
     root.addEventListener("pointerdown", onDown);
     root.addEventListener("pointermove", onMove, { passive: false });
     root.addEventListener("pointerup", onUp); root.addEventListener("pointercancel", onUp);
-    modal = ""; S = null; zoom = 2; edit = false; sel = -1; ghost = null; drag = null;
+    modal = ""; S = null; zoom = 1.6; edit = false; sel = -1; ghost = null; drag = null;
     root.innerHTML = `<div class="if-splash"><img src="${A}icon.webp${V}" alt=""><h1>Island City</h1><div class="if-prog"><i id="if-pg"></i></div><small id="if-pt">Loading… 0%</small><button class="if-x" data-close="1">✕</button></div>`;
     boot(root);
     clearInterval(timer); timer = setInterval(tick, 1000);
