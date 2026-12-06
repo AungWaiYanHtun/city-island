@@ -6,12 +6,12 @@
   const tg = window.Telegram?.WebApp;
   const API = (window.VIDEOSPACE_CONFIG?.GAME_API_URL || "").replace(/\/$/, "");
   const A = "assets/farm/";
-  const V = "?v=12";
+  const V = "?v=13";
   const COIN = '<img src="assets/coin.png" class="if-coin" alt="">';
   let S = null, zoom = 2, timer = 0, busy = false, modal = "", sellN = 5, fxFrame = 0, fxObserver = null;
 
-  /* World layout, in percent of the map image (768x1376). */
-  const HOUSE = { x: 30, base: 50, w: (lv) => 10 + lv * 1.4 };        // centre x, bottom y, width by level
+  /* World layout, in percent of the map image (768x1376). Tuned for the fixed new map. */
+  const HOUSE = { x: 31, base: 51, w: (lv) => 10 + lv * 1.35 };        // centre x, bottom y, width by level
   /* The four stalls already drawn on the market plaza: two open, two kept for future features. */
   const SHOPS = [
     { id: "crops", name: "Crops shop", x: 72.0, y: 41.0 },
@@ -20,8 +20,8 @@
     { id: "s4", name: "Shop", x: 91.0, y: 43.2, locked: true },
   ];
   /* Plots: players place them anywhere on the farm island grass (build mode). */
-  const PW = 11.5, PH = 4.53;                                             // plot size, % of map width / height
-  const AREA = { x0: 20, x1: 90, y0: 60.5, y1: 76 };                   // same bounds the server checks
+  const PW = 11.0, PH = 4.4;                                             // plot size, % of map width / height
+  const AREA = { x0: 18, x1: 78, y0: 56, y1: 74 };                     // farm grass bounds tuned to new map
   const MASK = { x0: 150, y0: 800, cell: 4, nx: 150, ny: 70, bits: "4AEAAD38////138AAAAAAAAAABwAALgf/v/////vAQEAAAAAAAAGAADL2f//////z+4/AAAAAACAAQAw8Jz/////////fwAACAAAAAAABHD+////////9z0AAAQAAAAAAAQY+v///////w8OAAA5AAABAMABAPj/////////BwAcAgAAAAAAAAXi/////////wcAAAAAAwApAAgA/P////////8PQOAAAAAAB7gBgP//////////n+BkAAAA8sD/j////////////+GZAQAAgOX+/////////////3/kwAAAAAj9//////////////+nMTAAAAAA////////////////AWgIAAAAABfv////////////P0COCAQAMBiD/////////////w+Ac8wAAAYfwP////////////8BwDwWAACcH+D/////////////BwAfAAAAIwb4/////////////wTCDxwAIJEP////////////////AAADAMDs/P///////////////2ADAAAgP////////////////w/ujAAAiM////////////////8fGAcAgGfC////////////////A4ABAPAA+v///////////////wAQACAAEOL///////////////8AAAAOAZDw//////////////9/AAPgGYBB/P///////////////2cA2AMbAP////////////////8ZAMAAAvD///////////////8fDgBAAP/////////////////LBwIAgIf/////////////////wwEBQMTx////////////////kQAAAD5j/////////////////wAQAMBIiP/9/////////////38AjAgYTKE+//////////////8DABAGP4GMif//////////////AADKwZsgY/D/////////////HwDAP/AAACDw///////////H/wMA4A94EAAA8P//////////8X8gAPgBbA4ABPz/////////78Y9ABAcAGAEAP7//////////4OZfwAAAgBMAMD5//////////9AzP8weAAAHBA0/v////////8/AP7//wcAgAcABv7//////4f/EwB2/n8BAHAMHULw/////3/I/wHAEf4HAAB8FgwAMPP///8f0vABHAAfAAAADwAAAAbU////AxDouwEAAAAAwC+CAOCA+f///wAAuA8AAAAAAOBPQAB/QHz//wsIAEUAAAAAAACABYDrCUD///+dAZAAAAAAAAAAAADw/wD4////Zs4DAAAAAAAAAADw/38Ajv///+0PAAAAAAAAAAAA8E4MfAb//z/4BAAAAAAAAAAAAAAAADz45/wPAAIAAAAAAAAAAAAAAID/HwAfYAYBAAAAAAAAAAAAAADg/wMAgHsAAAAAAAAAAAAAAAAAoLcAAOAcAAAAAAAAAAAAAAAAAAAAAAAcBgAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAEAAAAAAAAAAAAAAAAAAAAAAMcDAAAAAAAAAAAAAAAAAAAAADAABwAAAAAAAAAAAAAAAAAAAAADgAMAAAAAgAAAAAAAAAAAAABwAGAAAAAAAAAAAAAAAAAAAAAADAAQAAAAAAAAAAAAAAAAAAAAAAMMAwAAAAAAAAA=" }; // farm-island grass, 4px cells
   const maskBits = (() => { const b = atob(MASK.bits), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; })();
   function isGrass(xp, yp) {
@@ -42,11 +42,11 @@
   }
   let edit = false, sel = -1, ghost = null, drag = null;
   const LOCKED = [
-    { name: "Jungle", x: 25, y: 13 }, { name: "Lighthouse", x: 85, y: 12 }, { name: "Coop Isle", x: 63, y: 26 },
-    { name: "Windmill", x: 14, y: 31 }, { name: "Ranch", x: 86, y: 33 }, { name: "Mine", x: 10, y: 59 },
-    { name: "Fishing Isle", x: 57, y: 82 },
+    { name: "Jungle", x: 23, y: 12 }, { name: "Lighthouse", x: 86, y: 11 }, { name: "Coop Isle", x: 62, y: 26 },
+    { name: "Windmill", x: 13, y: 31 }, { name: "Ranch", x: 85, y: 32 }, { name: "Mine", x: 11, y: 60 },
+    { name: "Fishing Isle", x: 55, y: 83 },
   ];
-  const HOME_FOCUS = { x: 45, y: 60 };
+  const HOME_FOCUS = { x: 42, y: 58 };
 
   const css = `
   #if-root{position:fixed;inset:0;z-index:200;overflow:hidden;background:#27b7cf;user-select:none;-webkit-user-select:none}
@@ -73,17 +73,17 @@
   .if-fx-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;mix-blend-mode:screen}
   .if-sprites{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
   .if-sprite{position:absolute;display:block;height:auto;will-change:transform;transform-origin:50% 50%;pointer-events:none;filter:drop-shadow(0 .08em .12em rgba(0,0,0,.12))}
-  .if-sprite.windmill{left:7.8125%;top:26.163%;width:14.584%;animation:ifWindmill 22s linear infinite}
-  .if-sprite.boat-upper{left:56.641%;top:16.715%;width:9.766%;animation:ifBoatA 4.8s ease-in-out infinite}
-  .if-sprite.boat-middle{left:58.594%;top:35.610%;width:9.115%;animation:ifBoatB 5.6s ease-in-out infinite}
-  .if-sprite.pigs{left:79.8%;top:29.2%;width:11.8%;animation:ifAnimal 2.7s ease-in-out infinite}
-  .if-sprite.cows{left:22.0%;top:36.0%;width:12.5%;animation:ifAnimal 3.4s ease-in-out infinite reverse}
-  .if-sprite.palm{left:17.5%;top:68.0%;width:9.2%;animation:ifPalm 4.2s ease-in-out infinite}
+  .if-sprite.windmill{left:10.5%;top:27.5%;width:13.5%;animation:ifWindmill 14s linear infinite}
+  .if-sprite.boat-upper{left:54%;top:17.5%;width:9.2%;animation:ifBoatA 3.8s ease-in-out infinite}
+  .if-sprite.boat-middle{left:47%;top:40%;width:8.5%;animation:ifBoatB 4.6s ease-in-out infinite}
+  .if-sprite.pigs{left:80.5%;top:31%;width:11%;animation:ifAnimal 2.2s ease-in-out infinite}
+  .if-sprite.cows{left:28%;top:42%;width:12%;animation:ifAnimal 2.8s ease-in-out infinite reverse}
+  .if-sprite.palm{left:16%;top:67%;width:8.5%;animation:ifPalm 3.0s ease-in-out infinite}
   @keyframes ifWindmill{to{transform:rotate(360deg)}}
-  @keyframes ifBoatA{0%,100%{transform:translate(0,0) rotate(-1deg)}50%{transform:translate(1.1%, -2.5%) rotate(1.5deg)}}
-  @keyframes ifBoatB{0%,100%{transform:translate(0,0) rotate(1deg)}50%{transform:translate(-1.2%, -2%) rotate(-1.2deg)}}
-  @keyframes ifAnimal{0%,100%{transform:translateY(0) rotate(0)}45%{transform:translateY(-1.2%) rotate(.6deg)}70%{transform:translateY(-.3%) rotate(-.4deg)}}
-  @keyframes ifPalm{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.4deg)}}
+  @keyframes ifBoatA{0%,100%{transform:translate(0,0) rotate(-2deg)}50%{transform:translate(1.6%, -3.2%) rotate(2.2deg)}}
+  @keyframes ifBoatB{0%,100%{transform:translate(0,0) rotate(1.5deg)}50%{transform:translate(-1.8%, -2.8%) rotate(-2deg)}}
+  @keyframes ifAnimal{0%,100%{transform:translateY(0) rotate(0) scale(1)}40%{transform:translateY(-2.1%) rotate(1.2deg) scale(1.03)}70%{transform:translateY(-.6%) rotate(-.8deg) scale(1.01)}}
+  @keyframes ifPalm{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(3deg)}}
   @media(prefers-reduced-motion:reduce){.if-sprite{animation:none!important}}
   @keyframes ifShine{from{background-position:100% 0}to{background-position:-200% 0}}
   .if-obj{position:absolute;border:0;background:none;padding:0;transform:translateX(-50%)}
@@ -236,7 +236,7 @@
       else if (S.seeds > 0) tip = "👆 Tap the plot to plant corn";
       else tip = "🏪 Buy seeds at the Market";
     }
-    if (tip && !edit) h += `<div class="if-tip" style="left:47%;top:71%">${tip}</div>`;
+    if (tip && !edit) h += `<div class="if-tip" style="left:40%;top:68%">${tip}</div>`;
     return h;
   }
 
@@ -257,21 +257,21 @@
     if (fxFrame) cancelAnimationFrame(fxFrame); if (fxObserver) fxObserver.disconnect();
     const ctx = canvas.getContext("2d", { alpha: true });
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const glints = Array.from({length:42}, (_,i)=>({x:((i*97+31)%768),y:((i*173+83)%1376),r:1+(i%3)*.55,phase:i*.91}));
-    const fish = Array.from({length:18},(_,i)=>({
-      x:35+(i*113)%700, y:1110+(i*47)%250, speed:(i%2?1:-1)*(.45+(i%5)*.12),
-      size:3.2+(i%4)*1.25, phase:i*.83, hue:[28,42,185,195,315][i%5]
+    const glints = Array.from({length:55}, (_,i)=>({x:((i*97+31)%768),y:((i*173+83)%1376),r:1+(i%3)*.6,phase:i*.91}));
+    const fish = Array.from({length:28},(_,i)=>({
+      x:30+(i*97)%710, y:1080+(i*41)%280, speed:(i%2?1:-1)*(.55+(i%5)*.18),
+      size:3.0+(i%5)*1.15, phase:i*.77, hue:[28,42,185,195,315,12,160][i%7]
     }));
-    const bubbles = Array.from({length:24},(_,i)=>({x:18+(i*67)%730,y:1080+(i*59)%280,r:1+(i%3),phase:i*1.7}));
-    const leafClusters = [[55,100],[112,145],[170,95],[208,180],[90,455],[185,495],[310,470],[420,520],[690,410],[735,465],[205,930],[665,950]];
-    const leaves = Array.from({length:36},(_,i)=>{const c=leafClusters[i%leafClusters.length];return{x:c[0]+((i*17)%34)-17,y:c[1]+((i*11)%26)-13,phase:i*1.23,r:1.1+(i%3)*.45};});
+    const bubbles = Array.from({length:36},(_,i)=>({x:15+(i*59)%740,y:1050+(i*53)%320,r:1+(i%4)*.7,phase:i*1.5}));
+    const leafClusters = [[55,100],[112,145],[170,95],[208,180],[90,455],[185,495],[310,470],[420,520],[690,410],[735,465],[205,930],[665,950],[140,320],[480,280]];
+    const leaves = Array.from({length:48},(_,i)=>{const c=leafClusters[i%leafClusters.length];return{x:c[0]+((i*17)%34)-17,y:c[1]+((i*11)%26)-13,phase:i*1.23,r:1.1+(i%3)*.5};});
     let dpr=1;
     const resize=()=>{const r=map.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr*r.width/768,0,0,dpr*r.height/1376,0,0);};
     resize(); if (window.ResizeObserver) {fxObserver=new ResizeObserver(resize);fxObserver.observe(map);}
     const t0=performance.now();
     const drawFish=(f,t)=>{
-      const travel=((f.x+f.speed*t*13)%790+790)%790;
-      const x=f.speed>0?travel:768-travel, y=f.y+Math.sin(t*1.8+f.phase)*5;
+      const travel=((f.x+f.speed*t*18)%790+790)%790;
+      const x=f.speed>0?travel:768-travel, y=f.y+Math.sin(t*2.2+f.phase)*6.5;
       ctx.save();ctx.translate(x,y);if(f.speed<0)ctx.scale(-1,1);
       ctx.globalAlpha=.82;ctx.fillStyle=`hsl(${f.hue} 85% 58%)`;
       ctx.beginPath();ctx.ellipse(0,0,f.size*1.45,f.size*.78,0,0,Math.PI*2);ctx.fill();
@@ -286,7 +286,7 @@
       // Flowing waterfall highlights near the jungle island.
       for(let i=0;i<18;i++){const y=118+((t*52+i*13)%180);const x=(y<215?240:258)+Math.sin(i*2.1+t*1.4)*5;if(y>208&&y<268)continue;ctx.globalAlpha=.18+.24*(i%3)/2;ctx.strokeStyle="#f4ffff";ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y+5,x+1,y+11);ctx.stroke();}
       // Rotating lighthouse beam.
-      ctx.save();ctx.translate(643,40);ctx.rotate(t*.42);ctx.globalAlpha=.15;const beam=ctx.createLinearGradient(0,0,150,0);beam.addColorStop(0,"rgba(255,246,190,.5)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(150,-24);ctx.lineTo(150,24);ctx.closePath();ctx.fill();ctx.restore();
+      ctx.save();ctx.translate(655,42);ctx.rotate(t*.55);ctx.globalAlpha=.22;const beam=ctx.createLinearGradient(0,0,170,0);beam.addColorStop(0,"rgba(255,248,200,.65)");beam.addColorStop(1,"rgba(255,246,190,0)");ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(170,-28);ctx.lineTo(170,28);ctx.closePath();ctx.fill();ctx.restore();
       // Small moving ripples around the harbor and islands.
       [[520,260],[330,720],[300,420],[470,450],[80,900],[700,1050]].forEach((p,i)=>{const q=(t*19+i*17)%54;ctx.globalAlpha=.17*(1-q/54);ctx.strokeStyle="#eaffff";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p[0],p[1],5+q*.34,2+q*.11,0,0,Math.PI*2);ctx.stroke();});
       // Small leaf flutter around the jungle, orchard and palm-tree groups.
